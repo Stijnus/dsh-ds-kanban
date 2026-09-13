@@ -13,20 +13,13 @@ afterEach(() => {
 
 const card = (id: string, column: 'inbox' | 'ready'): BoardCard => ({
   id, title: id, column, archived: false, running: false, waiting: false,
-  updatedAt: Date.now(), blank: true, subagents: 0,
+  updatedAt: Date.now(), blank: true,
 })
 
 describe('card keyboard navigation', () => {
   it('opens with Enter and moves focus across columns with arrows', () => {
     const openTask = vi.fn()
-    const props = {
-      t: (key: string) => key,
-      openTask,
-      copyTaskId: vi.fn(),
-      cancelTask: vi.fn(),
-      archiveTask: vi.fn(),
-      actions: { setError: vi.fn() },
-    } as unknown as KanbanBoardProps
+    const props = boardProps({}, {}, { openTask })
     const view = render(<>
       <TaskCard card={card('one', 'inbox')} settings={DEFAULT_SETTINGS} props={props} />
       <TaskCard card={card('two', 'ready')} settings={DEFAULT_SETTINGS} props={props} />
@@ -41,7 +34,7 @@ describe('card keyboard navigation', () => {
   })
 })
 
-interface ViewSnapshot { open: boolean; newTaskOpen: boolean; diagnosticsOpen: boolean; error: string | undefined }
+interface ViewSnapshot { open: boolean; newTaskOpen: boolean; error: string | undefined }
 
 function boardProps(
   state: Partial<ViewSnapshot>,
@@ -51,25 +44,27 @@ function boardProps(
   return {
     t: (key: string) => key,
     useStore: (select: (snapshot: ViewSnapshot) => unknown) => select({
-      open: false, newTaskOpen: false, diagnosticsOpen: false, error: undefined, ...state,
+      open: false, newTaskOpen: false, error: undefined, ...state,
     }),
     useKanbanSettings: (select: (snapshot: { value: unknown; mode: 'host' | 'memory' }) => unknown) =>
       select({ value: DEFAULT_SETTINGS, mode: 'memory' }),
-    useSessions: (select: (snapshot: { phase: string; ids: string[]; byId: Record<string, unknown> }) => unknown) =>
-      select({ phase: 'ready', ids: [], byId: {} }),
+    useSessions: (select: (snapshot: { phase: string; ids: string[]; byId: Record<string, unknown>; subagentsByParent: Record<string, unknown> }) => unknown) =>
+      select({ phase: 'ready', ids: [], byId: {}, subagentsByParent: {} }),
     useWorkspaces: (select: (snapshot: { items: unknown[]; archivedSessionIds: string[] }) => unknown) =>
       select({ items: [], archivedSessionIds: [] }),
     useSessionPendingInteraction: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
     useRuntime: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
     useConnectionGeneration: (select: (snapshot: number) => unknown) => select(1),
     actions: {
-      open: vi.fn(), close: vi.fn(), setNewTaskOpen: vi.fn(), setDiagnosticsOpen: vi.fn(),
+      open: vi.fn(), close: vi.fn(), setNewTaskOpen: vi.fn(),
       setError: vi.fn(), ...actions,
     },
     openTask: vi.fn(), refresh: vi.fn(async () => {}), archiveTask: vi.fn(async () => {}),
     cancelTask: vi.fn(async () => {}), copyTaskId: vi.fn(async () => {}),
     createTask: vi.fn(async () => 'created'), listPresets: vi.fn(async () => []),
     setSetting: vi.fn(async () => {}), setManual: vi.fn(async () => {}),
+    // TaskCard renders its own agent tree, so the card surface needs the catalog seats too.
+    setSubagentCatalogOpen: vi.fn(), refreshSubagents: vi.fn(async () => {}), openSubagent: vi.fn(),
     ...injected,
   } as unknown as KanbanBoardProps
 }
@@ -77,17 +72,10 @@ function boardProps(
 describe('card context progress bar', () => {
   const cardWithContext = (id: string, contextPercent?: number): BoardCard => ({
     id, title: id, column: 'running', archived: false, running: true, waiting: false,
-    updatedAt: Date.now(), blank: false, subagents: 0,
+    updatedAt: Date.now(), blank: false,
     ...(contextPercent === undefined ? {} : { contextPercent }),
   })
-  const props = {
-    t: (key: string) => key,
-    openTask: vi.fn(),
-    copyTaskId: vi.fn(),
-    cancelTask: vi.fn(),
-    archiveTask: vi.fn(),
-    actions: { setError: vi.fn() },
-  } as unknown as KanbanBoardProps
+  const props = boardProps({}, {})
 
   it('renders a color-tone bar from context usage with screen-reader progress values', () => {
     const view = render(<TaskCard card={cardWithContext('low', 40)} settings={DEFAULT_SETTINGS} props={props} />)
@@ -107,6 +95,15 @@ describe('card context progress bar', () => {
   it('omits the bar when the card has no context projection', () => {
     const view = render(<TaskCard card={cardWithContext('none')} settings={DEFAULT_SETTINGS} props={props} />)
     expect(view.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('flags only a running card that stopped reporting', () => {
+    const stale = { ...cardWithContext('stale', 10), updatedAt: Date.now() - 30 * 60_000 }
+    const fresh = { ...cardWithContext('fresh', 10), updatedAt: Date.now() }
+    const staleView = render(<TaskCard card={stale} settings={DEFAULT_SETTINGS} props={props} />)
+    expect(within(staleView.container).queryByText('card.stale')).not.toBeNull()
+    const freshView = render(<TaskCard card={fresh} settings={DEFAULT_SETTINGS} props={props} />)
+    expect(within(freshView.container).queryByText('card.stale')).toBeNull()
   })
 })
 
@@ -193,14 +190,7 @@ describe('modal focus and submission', () => {
     vi.stubGlobal('confirm', vi.fn(() => true))
     const archiveTask = vi.fn(async () => { throw new Error('archive failed') })
     const setError = vi.fn()
-    const props = {
-      t: (key: string) => key,
-      openTask: vi.fn(),
-      copyTaskId: vi.fn(),
-      cancelTask: vi.fn(),
-      archiveTask,
-      actions: { setError },
-    } as unknown as KanbanBoardProps
+    const props = boardProps({}, { setError }, { archiveTask })
     render(<TaskCard card={card('one', 'ready')} settings={DEFAULT_SETTINGS} props={props} />)
     fireEvent.click(screen.getByRole('button', { name: 'card.archive' }))
     await waitFor(() => expect(setError).toHaveBeenCalledWith('archive failed'))
@@ -229,14 +219,6 @@ describe('board controls', () => {
     await waitFor(() => expect(setError).toHaveBeenCalledWith('refresh disconnected'))
     fireEvent.click(screen.getByRole('button', { name: /stats.waiting/ }))
     await waitFor(() => expect(setError).toHaveBeenCalledWith('settings disconnected'))
-  })
-
-  it('keeps reverse Tab inside Diagnostics from its initial focus', () => {
-    const view = render(<KanbanBoard {...boardProps({ open: true }, {})} />)
-    view.rerender(<KanbanBoard {...boardProps({ open: true, diagnosticsOpen: true }, {})} />)
-    expect(document.activeElement).toBe(screen.getByRole('dialog'))
-    fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'diagnostics.close' }))
   })
 })
 

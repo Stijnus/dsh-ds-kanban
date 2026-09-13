@@ -1,7 +1,7 @@
 /** Full-size live operations board rendered inside the existing Harness shell. */
 import {
   memo, useCallback, useEffect, useMemo, useRef, useState,
-  type ReactNode, type DragEvent, type KeyboardEvent as ReactKeyboardEvent,
+  type DragEvent, type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -10,7 +10,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { BOARD_COLUMNS, aggregateStats, attentionReason, contextTone, createCardProjector, dropColumn, filterCards, filtersFromSettings, groupCards, type BoardCard, type BoardColumn } from './board.ts'
+import { BOARD_COLUMNS, aggregateStats, attentionReason, contextTone, createCardProjector, dropColumn, errorText, filterCards, groupCards, staleMinutes, type BoardCard, type BoardColumn } from './board.ts'
 import type { KanbanBoardProps, PresetOption } from './contracts.ts'
 import { workspaceId } from './contracts.ts'
 import { DENSITIES, DEFAULT_SETTINGS, SORT_ORDERS, TIME_MODES, type Density, type KanbanSettings, type SortOrder, type TimeMode } from '../settings.ts'
@@ -54,18 +54,24 @@ function statusKey(column: BoardColumn): `status.${BoardColumn}` {
 }
 
 interface CardProps {
-  readonly children?: ReactNode
   readonly card: BoardCard
   readonly settings: KanbanSettings
   readonly props: KanbanBoardProps
 }
 
-/** Render one session's execution state, durable goal, and navigation actions. */
-export const TaskCard = memo(function TaskCard({ card, settings, props, children }: CardProps) {
+/**
+ * Render one session's execution state, durable goal, navigation actions, and
+ * agent tree. The tree renders inside this component instead of arriving as a
+ * `children` prop: a JSX children element is a fresh object on every parent
+ * render, which fails memo's shallow compare and re-renders every card on any
+ * unrelated session update.
+ */
+export const TaskCard = memo(function TaskCard({ card, settings, props }: CardProps) {
   const { t } = props
   const attention = attentionReason(card, settings.contextWarningPercent)
+  const stale = staleMinutes(card)
   const reportFailure = (cause: unknown): void => {
-    props.actions.setError(cause instanceof Error ? cause.message : String(cause))
+    props.actions.setError(errorText(cause))
   }
   const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>): void => {
     if (event.target !== event.currentTarget) return
@@ -101,6 +107,7 @@ export const TaskCard = memo(function TaskCard({ card, settings, props, children
         {card.workspace ?? card.cwd ?? card.id}
       </div>
       <div className="dsk-card-badges">
+        {stale !== undefined && <span data-warning="true">{t('card.stale', { minutes: stale })}</span>}
         {card.archived && <span>{t('archived')}</span>}
         {card.queueLength !== undefined && card.queueLength > 0 && <span>{t('card.queued', { count: card.queueLength })}</span>}
         {card.preset !== undefined && <span>{card.preset}</span>}
@@ -137,7 +144,7 @@ export const TaskCard = memo(function TaskCard({ card, settings, props, children
         event.stopPropagation()
         props.openTask(card.id as SessionId)
       }}>{t(`attention.${attention}`)}</button>}
-      {children}
+      <AgentTree parentId={card.id as SessionId} props={props} />
       <div className="dsk-card-foot">
         <span>{t('card.lastActivity', {
           time: settings.timeMode === 'absolute'
@@ -191,14 +198,14 @@ function BoardColumnView({ column, cards, allCards, settings, props }: ColumnPro
         const target = dropColumn(id, column, allCards)
         if (target === undefined) return
         void props.setManual(id as SessionId, target).catch(cause => {
-          props.actions.setError(cause instanceof Error ? cause.message : String(cause))
+          props.actions.setError(errorText(cause))
         })
       }}
     >
       <header><h2>{props.t(`column.${column}`)}</h2><span>{cards.length}</span></header>
       {cards.length === 0 && <p className="dsk-column-empty">{props.t('column.empty')}</p>}
       <div className="dsk-card-list">
-        {visibleCards.map(card => <TaskCard key={card.id} card={card} settings={settings} props={props}><AgentTree parentId={card.id as SessionId} props={props} /></TaskCard>)}
+        {visibleCards.map(card => <TaskCard key={card.id} card={card} settings={settings} props={props} />)}
         {visibleCards.length < cards.length && <button className="dsk-show-more" type="button" onClick={() => {
           setLimit(current => current + COLUMN_CARD_PAGE_SIZE)
         }}>{props.t('column.showMore', { visible: visibleCards.length, total: cards.length })}</button>}
@@ -259,7 +266,7 @@ function NewTaskModal({ props, workspaces }: {
       props.actions.setNewTaskOpen(false)
       props.actions.close()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(errorText(cause))
     } finally {
       setBusy(false)
     }
@@ -286,25 +293,9 @@ function NewTaskModal({ props, workspaces }: {
   </div>
 }
 
-function Diagnostics({ props, settingsMode }: { readonly props: KanbanBoardProps; readonly settingsMode: 'host' | 'memory' }) {
-  const { t } = props
-  const dialogRef = useModalFocus<HTMLElement>()
-  return <div className="dsk-modal-backdrop" role="presentation">
-    <section className="dsk-modal dsk-diagnostics" role="dialog" aria-modal="true" aria-labelledby="dsk-diagnostics-title" ref={dialogRef} tabIndex={-1}>
-      <h2 id="dsk-diagnostics-title">{t('diagnostics.title')}</h2>
-      <h3>{t('diagnostics.available')}</h3><p>{t('diagnostics.availableList')}</p>
-      <h3>{t('diagnostics.unavailable')}</h3><p>{t('diagnostics.unavailableList')}</p>
-      <p>{t('diagnostics.persistence', { mode: t(settingsMode === 'host' ? 'diagnostics.hostPersistence' : 'diagnostics.memoryPersistence') })}</p>
-      <p>{t('diagnostics.privacy')}</p>
-      <footer><button type="button" onClick={() => { props.actions.setDiagnosticsOpen(false) }}>{t('diagnostics.close')}</button></footer>
-    </section>
-  </div>
-}
-
 export function KanbanBoard(props: KanbanBoardProps) {
   const open = props.useStore(state => state.open)
   const newTaskOpen = props.useStore(state => state.newTaskOpen)
-  const diagnosticsOpen = props.useStore(state => state.diagnosticsOpen)
   const error = props.useStore(state => state.error)
   const settingsSnapshot = props.useKanbanSettings(snapshot => snapshot)
   const settings = settingsSnapshot.value ?? DEFAULT_SETTINGS
@@ -321,7 +312,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
     [projectCards, sessions, workspaces, pending, runtime, settings.manual],
   )
   const cards = useMemo(
-    () => filterCards(allCards, filtersFromSettings(settings, search)),
+    () => filterCards(allCards, settings, search),
     [allCards, settings, search],
   )
   const stats = useMemo(() => aggregateStats(cards), [cards])
@@ -352,17 +343,16 @@ export function KanbanBoard(props: KanbanBoardProps) {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       if (newTaskOpen) props.actions.setNewTaskOpen(false)
-      else if (diagnosticsOpen) props.actions.setDiagnosticsOpen(false)
       else closeAndReturn()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => { document.removeEventListener('keydown', onKeyDown) }
-  }, [open, newTaskOpen, diagnosticsOpen, props.actions, closeAndReturn])
+  }, [open, newTaskOpen, props.actions, closeAndReturn])
 
   if (!open) return null
 
   const reportFailure = (cause: unknown): void => {
-    props.actions.setError(cause instanceof Error ? cause.message : String(cause))
+    props.actions.setError(errorText(cause))
   }
   const set = <K extends keyof KanbanSettings>(field: K, value: KanbanSettings[K]): void => {
     void props.setSetting(field, value).catch(reportFailure)
@@ -395,13 +385,13 @@ export function KanbanBoard(props: KanbanBoardProps) {
           <div className="dsk-topbar-title">
             <h1>{props.t('title')}</h1>
             {connection === undefined && <span className="dsk-disconnected">{props.t('disconnected')}</span>}
+            {settingsSnapshot.mode === 'memory' && <span className="dsk-persistence">{props.t('persistence.memory')}</span>}
           </div>
         </div>
         <nav>
           <button className="dsk-primary" type="button" onClick={() => { props.actions.setNewTaskOpen(true) }}>
             <IconPlusOutline16 size={14} /><span>{props.t('newTask')}</span>
           </button>
-          <button type="button" onClick={() => { props.actions.setDiagnosticsOpen(true) }}>{props.t('diagnostics')}</button>
           <button type="button" onClick={() => { void props.refresh().catch(reportFailure) }}>
             <IconRefreshOutline16 size={14} /><span>{props.t('refresh')}</span>
           </button>
@@ -431,7 +421,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
         <label><span>{props.t('filters.status')}</span><select value={settings.status} onChange={event => { set('status', event.target.value) }}><option value="">{props.t('filters.allStatuses')}</option><option value="attention">{props.t('filters.attention')}</option>{BOARD_COLUMNS.map(column => <option key={column} value={column}>{props.t(`column.${column}`)}</option>)}</select></label>
         <details className="dsk-view-options"><summary>{props.t('filters.options')}</summary><div className="dsk-options-grid">
         <label><span>{props.t('filters.presetModel')}</span><select value={settings.presetModel} onChange={event => { set('presetModel', event.target.value) }}><option value="">{props.t('filters.allPresetModels')}</option>{presetModels.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label><span>{props.t('filters.sort')}</span><select value={settings.sort} onChange={event => { set('sort', event.target.value as SortOrder) }}>{SORT_ORDERS.map(value => <option key={value} value={value} disabled={value === 'runtime' || value === 'cost'}>{props.t(`sort.${value}`)}</option>)}</select></label>
+        <label><span>{props.t('filters.sort')}</span><select value={settings.sort} onChange={event => { set('sort', event.target.value as SortOrder) }}>{SORT_ORDERS.map(value => <option key={value} value={value}>{props.t(`sort.${value}`)}</option>)}</select></label>
         <label><span>{props.t('filters.density')}</span><select value={settings.density} onChange={event => { set('density', event.target.value as Density) }}>{DENSITIES.map(value => <option key={value} value={value}>{props.t(`density.${value}`)}</option>)}</select></label>
         <label><span>{props.t('filters.time')}</span><select value={settings.timeMode} onChange={event => { set('timeMode', event.target.value as TimeMode) }}>{TIME_MODES.map(value => <option key={value} value={value}>{props.t(`time.${value}`)}</option>)}</select></label>
         <label className="dsk-check"><input type="checkbox" checked={settings.activeOnly} onChange={event => { set('activeOnly', event.target.checked) }} />{props.t('filters.activeOnly')}</label>
@@ -447,7 +437,6 @@ export function KanbanBoard(props: KanbanBoardProps) {
               : renderBoard(cards)}
       </main>
       {newTaskOpen && <NewTaskModal props={props} workspaces={workspaces} />}
-      {diagnosticsOpen && <Diagnostics props={props} settingsMode={settingsSnapshot.mode} />}
     </div>,
     document.body,
   )

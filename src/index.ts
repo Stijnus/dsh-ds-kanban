@@ -7,7 +7,7 @@ import { SETTINGS_NAMESPACE } from './settings.ts'
 
 /** Cordis plugin name. */
 export const name = 'ds-kanban'
-/** The settings provider is optional so diagnostics can explain a memory-only deployment. */
+/** The settings provider is optional so the board can report a memory-only deployment. */
 export const inject: string[] = []
 
 /**

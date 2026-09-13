@@ -44,13 +44,8 @@ export interface BoardCard {
   readonly provider?: string
   readonly model?: string
   readonly steps?: number
-  readonly inputTokens?: number
-  readonly outputTokens?: number
-  readonly cacheReadTokens?: number
-  readonly cacheWriteTokens?: number
   readonly totalTokens?: number
   readonly contextPercent?: number
-  readonly subagents: number
 }
 
 export type ContextTone = 'ok' | 'warn' | 'critical'
@@ -67,6 +62,11 @@ export function contextTone(percent: number, warningPercent: number): ContextTon
   return 'ok'
 }
 
+/** Render an unknown thrown value as the single-line message the board shows. */
+export function errorText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause)
+}
+
 export interface BoardStats {
   readonly visible: number
   readonly running: number
@@ -76,17 +76,6 @@ export interface BoardStats {
   readonly tokens: number
   readonly averageContext?: number
   readonly workspaces: number
-}
-
-export interface BoardFilters {
-  readonly search: string
-  readonly workspace: string
-  readonly status: string
-  readonly presetModel: string
-  readonly activeOnly: boolean
-  readonly includeArchived: boolean
-  readonly sort: SortOrder
-  readonly contextWarningPercent: number
 }
 
 function workspaceIndex(workspaces: readonly WorkspaceView[]): Map<string, WorkspaceView> {
@@ -140,12 +129,6 @@ export function projectCards(
 ): BoardCard[] {
   const bySession = workspaceIndex(workspaces.items)
   const archived = new Set<string>(workspaces.archivedSessionIds)
-  const childCount = new Map<string, number>()
-  for (const summary of Object.values(sessions.byId)) {
-    if (summary.parentId !== undefined) {
-      childCount.set(summary.parentId, (childCount.get(summary.parentId) ?? 0) + 1)
-    }
-  }
   return sessions.ids.flatMap((id) => {
     const summary = sessions.byId[id]
     if (summary === undefined || summary.origin === 'subagent') return []
@@ -155,10 +138,9 @@ export function projectCards(
     const selection = summary.projectionValues?.modelSelection?.next
     const stats = summary.projectionValues?.sessionStats
     const goal = summary.projectionValues?.goal
-    const inputTokens = usage === undefined
+    const totalTokens = usage === undefined
       ? undefined
-      : usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
-    const totalTokens = inputTokens === undefined ? undefined : inputTokens + usage!.outputTokens
+      : usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens
     const context = contextPercent(summary)
     const isWaiting = pending.has(id)
     const interaction = pending.get(id)
@@ -182,15 +164,8 @@ export function projectCards(
       ...(selection?.provider === undefined ? {} : { provider: selection.provider }),
       ...(selection?.model === undefined ? {} : { model: selection.model }),
       ...(stats === undefined ? {} : { steps: stats.steps }),
-      ...(inputTokens === undefined ? {} : { inputTokens }),
-      ...(usage === undefined || totalTokens === undefined ? {} : {
-        outputTokens: usage.outputTokens,
-        cacheReadTokens: usage.cacheReadTokens,
-        cacheWriteTokens: usage.cacheWriteTokens,
-        totalTokens,
-      }),
+      ...(totalTokens === undefined ? {} : { totalTokens }),
       ...(context === undefined ? {} : { contextPercent: context }),
-      subagents: sessions.subagentsByParent[id]?.entries.filter(entry => entry.kind === 'child').length ?? childCount.get(id) ?? 0,
     }]
   })
 }
@@ -248,6 +223,22 @@ export function isAttention(card: BoardCard, contextWarningPercent: number): boo
   return attentionReason(card, contextWarningPercent) !== undefined
 }
 
+/** Minutes a card in the Running column may go without activity before it looks stalled. */
+export const STALE_RUNNING_MINUTES = 10
+
+/**
+ * Inactivity on a running card, or undefined while it is still reporting.
+ * Waiting cards are excluded: the operator, not the agent, is the blocker there.
+ * @param card - current card projection.
+ * @param now - current time; injectable for deterministic tests.
+ * @returns whole minutes of inactivity once past the stale threshold.
+ */
+export function staleMinutes(card: BoardCard, now: number = Date.now()): number | undefined {
+  if (card.column !== 'running') return undefined
+  const minutes = Math.floor((now - card.updatedAt) / 60_000)
+  return minutes >= STALE_RUNNING_MINUTES ? minutes : undefined
+}
+
 /**
  * Resolve a drag onto an Inbox/Ready column into manual placement.
  * @param id - the dragged card id read from the data transfer.
@@ -272,29 +263,28 @@ function compareCards(a: BoardCard, b: BoardCard, sort: SortOrder): number {
     case 'oldest': return a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)
     case 'title': return a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
     case 'tokens': return (b.totalTokens ?? -1) - (a.totalTokens ?? -1) || b.updatedAt - a.updatedAt
-    case 'runtime':
-    case 'cost':
+    case 'risk': return (b.contextPercent ?? -1) - (a.contextPercent ?? -1) || a.updatedAt - b.updatedAt
     case 'recent': return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
     default: return assertNever(sort)
   }
 }
 
-/** Apply board filters and stable sorting without mutating the projection. */
-export function filterCards(cards: readonly BoardCard[], filters: BoardFilters): BoardCard[] {
-  const query = filters.search.trim().toLocaleLowerCase()
+/** Apply durable settings, a transient search query, and stable sorting without mutating the projection. */
+export function filterCards(cards: readonly BoardCard[], settings: KanbanSettings, search: string): BoardCard[] {
+  const query = search.trim().toLocaleLowerCase()
   return cards.filter(card =>
-    (filters.includeArchived || !card.archived)
+    (settings.includeArchived || !card.archived)
     && (query === '' || searchable(card).includes(query))
-    && (filters.workspace === '' || card.workspaceId === filters.workspace)
-    && (filters.status === ''
-      || card.column === filters.status
-      || (filters.status === 'attention' && isAttention(card, filters.contextWarningPercent)))
-    && (filters.presetModel === ''
-      || card.preset === filters.presetModel
-      || card.model === filters.presetModel
-      || card.provider === filters.presetModel)
-    && (!filters.activeOnly || ['running', 'waiting', 'blocked'].includes(card.column)),
-  ).sort((a, b) => compareCards(a, b, filters.sort))
+    && (settings.workspace === '' || card.workspaceId === settings.workspace)
+    && (settings.status === ''
+      || card.column === settings.status
+      || (settings.status === 'attention' && isAttention(card, settings.contextWarningPercent)))
+    && (settings.presetModel === ''
+      || card.preset === settings.presetModel
+      || card.model === settings.presetModel
+      || card.provider === settings.presetModel)
+    && (!settings.activeOnly || ['running', 'waiting', 'blocked'].includes(card.column)),
+  ).sort((a, b) => compareCards(a, b, settings.sort))
 }
 
 /** Aggregate only metrics exposed by the current authoritative projections. */
@@ -324,20 +314,6 @@ export function groupCards(cards: readonly BoardCard[]): ReadonlyMap<string, rea
     groups.set(key, group)
   }
   return groups
-}
-
-/** Build filter defaults from durable settings and a transient search query. */
-export function filtersFromSettings(settings: KanbanSettings, search: string): BoardFilters {
-  return {
-    search,
-    workspace: settings.workspace,
-    status: settings.status,
-    presetModel: settings.presetModel,
-    activeOnly: settings.activeOnly,
-    includeArchived: settings.includeArchived,
-    sort: settings.sort,
-    contextWarningPercent: settings.contextWarningPercent,
-  }
 }
 
 function assertNever(value: never): never {

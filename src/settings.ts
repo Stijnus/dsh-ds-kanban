@@ -7,7 +7,7 @@ export const SETTINGS_VERSION = 1 as const
 
 export const MANUAL_COLUMNS = ['inbox', 'ready'] as const
 export type ManualColumn = typeof MANUAL_COLUMNS[number]
-export const SORT_ORDERS = ['recent', 'oldest', 'title', 'runtime', 'tokens', 'cost'] as const
+export const SORT_ORDERS = ['recent', 'oldest', 'title', 'tokens', 'risk'] as const
 export type SortOrder = typeof SORT_ORDERS[number]
 export const DENSITIES = ['compact', 'comfortable'] as const
 export type Density = typeof DENSITIES[number]

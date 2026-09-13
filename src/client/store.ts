@@ -4,7 +4,6 @@ import { defineStore } from '@deepseek-ai/dsh-client-store'
 export interface KanbanViewState {
   open: boolean
   newTaskOpen: boolean
-  diagnosticsOpen: boolean
   error: string | undefined
 }
 
@@ -12,7 +11,7 @@ export interface KanbanViewState {
 export function createKanbanViewStore() {
   return defineStore({
     init: (): KanbanViewState => ({
-      open: false, newTaskOpen: false, diagnosticsOpen: false, error: undefined,
+      open: false, newTaskOpen: false, error: undefined,
     }),
     actions: {
       open: draft => {
@@ -22,11 +21,9 @@ export function createKanbanViewStore() {
       close: draft => {
         draft.open = false
         draft.newTaskOpen = false
-        draft.diagnosticsOpen = false
         draft.error = undefined
       },
       setNewTaskOpen: (draft, value: boolean) => { draft.newTaskOpen = value },
-      setDiagnosticsOpen: (draft, value: boolean) => { draft.diagnosticsOpen = value },
       setError: (draft, message: string | undefined) => { draft.error = message },
     },
   })

@@ -34,10 +34,14 @@ const translate = (dictionary: Record<KanbanKey, string>): KanbanBoardProps['t']
   return value
 }
 function props(dictionary: Record<KanbanKey, string> = en): KanbanBoardProps {
-  // TaskCard consumes only translation, session navigation, and card actions.
+  // TaskCard renders its own agent tree, so it also needs the catalog seats.
   return {
     t: translate(dictionary), openTask: vi.fn(), actions: { setError: vi.fn() },
     archiveTask: vi.fn(), cancelTask: vi.fn(), copyTaskId: vi.fn(),
+    useSessions: (select: (snapshot: { subagentsByParent: Record<string, unknown> }) => unknown) =>
+      select({ subagentsByParent: {} }),
+    useSessionPendingInteraction: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
+    setSubagentCatalogOpen: vi.fn(), refreshSubagents: vi.fn(async () => {}), openSubagent: vi.fn(),
   } as unknown as KanbanBoardProps
 }
 

@@ -4,6 +4,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { KanbanBoardProps } from './contracts.ts'
 import { AgentList } from './AgentList.tsx'
 import { projectAgentTree, type AgentFilter } from './agent-tree.ts'
+import { errorText } from './board.ts'
 
 /** Observe reachable catalogs for this visible task, releasing them when the card unmounts. */
 export function AgentTree({ parentId, props }: { readonly parentId: SessionId; readonly props: KanbanBoardProps }) {
@@ -41,7 +42,7 @@ export function AgentTree({ parentId, props }: { readonly parentId: SessionId; r
       {filter !== 'all' && tree.visible.size === 0 && <span>{t('agents.noMatches')}</span>}
       <div className="dsk-agent-scroll" role="region" aria-label={t('agents.hierarchy')} tabIndex={0}><AgentList parentId={parentId} props={props} ancestors={[parentId]} managed visibleIds={filter === 'all' ? undefined : tree.visible} /></div>
       <button type="button" onClick={() => { void Promise.all([...tree.parents].map(id => props.refreshSubagents(id))).catch(cause => {
-        props.actions.setError(cause instanceof Error ? cause.message : String(cause))
+        props.actions.setError(errorText(cause))
       }) }}>{t('agents.refreshTree')}</button>
     </>}
   </div>

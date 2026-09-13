@@ -57,7 +57,7 @@ Removing the package stops loading the board. The `ds-kanban` settings section r
 
 ### What you get
 
-The sidebar badge counts waiting, failed, goal-blocked, and high-context-pressure tasks. The full board provides Inbox, Ready, Running, Waiting, Blocked or Failed, Idle, and Goal complete columns; live statistics; search and filters; Workspace grouping; density and timestamp controls; explicit JSON/CSV export; diagnostics; task creation; existing-task navigation; cancellation; archive; and task-ID copy. Automatic state always overrides manual Inbox/Ready placement.
+The sidebar badge counts waiting, failed, goal-blocked, and high-context-pressure tasks. The full board provides Inbox, Ready, Running, Waiting, Blocked or Failed, Idle, and Goal complete columns; live statistics; search and filters; Workspace grouping; density and timestamp controls; explicit JSON/CSV export; task creation; existing-task navigation; cancellation; archive; and task-ID copy. A Running card that stops reporting is flagged as stale, and the sort order can put the highest context pressure first. Automatic state always overrides manual Inbox/Ready placement.
 
 <a id="operate-the-board"></a>
 ## Operate the board
@@ -89,7 +89,7 @@ The plugin makes no external network request, starts no server, executes no brow
 
 Current Harness APIs expose live Session state, Workspace membership and archive state, pending interaction types, optional goal phases and round usage, model and preset projections, completed steps, token usage, context pressure, cancellation, Session navigation, and direct subagent Session counts.
 
-The current APIs do not expose authoritative cost, task start/runtime history, durable completion timestamps for "completed today," tool-call totals, Git branch/worktree, changed-file count, or short final-result summaries in the task list projection. They also do not expose pin/unpin or unarchive actions. DS Kanban disables cost and runtime sorting, omits unavailable summary and card metrics, and never synthesizes them. The completion statistic counts cards in Goal complete across the current filters; it is not a daily count.
+The current APIs do not expose authoritative cost, task start/runtime history, durable completion timestamps for "completed today," tool-call totals, Git branch/worktree, changed-file count, or short final-result summaries in the task list projection. They also do not expose pin/unpin or unarchive actions. DS Kanban offers no cost or runtime sort order, omits unavailable summary and card metrics, and never synthesizes them. The completion statistic counts cards in Goal complete across the current filters; it is not a daily count.
 
 <a id="build-from-source"></a>
 ## Build from source
@@ -111,7 +111,7 @@ The test command reads the built Client artifact, so build it before testing aft
 - **No sidebar entry:** rebuild, repeat the profile `add` command, and restart the profile's Host. Inspect Host startup output for a failed bundle row.
 - **Preferences show memory only:** the Host profile does not expose the settings namespace to this Client connection. Board operation continues, but preference writes are not durable.
 - **Disconnected indicator:** the board preserves the last received snapshots while the existing Harness connection loop reconnects. Use Refresh after connection recovery if the list remains stale.
-- **A metric or action is missing:** open Diagnostics in the board. Unsupported capabilities stay disabled or absent by design.
+- **A metric or action is missing:** see [Supported and unavailable capabilities](#supported-and-unavailable-capabilities). Unsupported capabilities stay absent by design.
 - **Client loader failure:** run `pnpm build` and `pnpm test`; the bundle test lists the supported external modules.
 
 <a id="model-experience"></a>
@@ -122,7 +122,7 @@ None. DS Kanban is an operator-facing Client projection and does not add model-v
 <a id="known-limitations-and-deferred-work"></a>
 ## Known Limitations and Deferred Work
 
-The board projects top-level tasks. Each displayed task automatically observes its reachable subagent catalogs and shows a total descendant count and running count while collapsed. Loading, failed, and diagnostic catalogs mark totals as partial. Show agents expands the hierarchy; Running agents and Waiting agents retain matching descendants with their ancestor paths. Rows show One-shot or Continuable mode and open the correct subagent session. Catalog interest is released when the card leaves the board. Catalog activity distinguishes Running from Inactive, while available pending interactions show Waiting for you. Inactive does not imply successful completion. Top-level filters and summary totals do not include child rows. Child model, preset, usage, and goal details appear only when available in the Harness session summary; the board does not open transcripts to retrieve missing details. Model selection is labeled Next model, not the model of an ongoing or past request. Each column initially renders 60 cards and reveals further cards in 60-card pages, while filters and statistics continue to cover the complete authoritative set. Runtime and cost sort options are disabled in the dropdown because authoritative values are absent. Archive is one-way in the current supported Client API. The sidebar attention badge requires lightweight cached Session faces even while the full overlay is closed; it does not open transcript windows or poll the Host.
+The board projects top-level tasks. Each displayed task automatically observes its reachable subagent catalogs and shows a total descendant count and running count while collapsed. Loading, failed, and diagnostic catalogs mark totals as partial. Show agents expands the hierarchy; Running agents and Waiting agents retain matching descendants with their ancestor paths. Rows show One-shot or Continuable mode and open the correct subagent session. Catalog interest is released when the card leaves the board. Catalog activity distinguishes Running from Inactive, while available pending interactions show Waiting for you. Inactive does not imply successful completion. Top-level filters and summary totals do not include child rows. Child model, preset, usage, and goal details appear only when available in the Harness session summary; the board does not open transcripts to retrieve missing details. Model selection is labeled Next model, not the model of an ongoing or past request. Each column initially renders 60 cards and reveals further cards in 60-card pages, while filters and statistics continue to cover the complete authoritative set. Sorting is by recent activity, oldest activity, title, token usage, or context risk; Context risk puts the task closest to exhausting its context window first. A Running card that reports no activity for ten minutes is flagged as stale, a fixed threshold rather than a stored preference. Archive is one-way in the current supported Client API. The sidebar attention badge requires lightweight cached Session faces even while the full overlay is closed; it does not open transcript windows or poll the Host.
 
 ### Dev Note
 
@@ -133,6 +133,6 @@ The bundle targets the `0.1.2-alpha.1` Client service vocabulary and deliberatel
 
 </details>
 
-Diagnostics is an API capability reference, not a live health check. Only the task-count tiles filter by status; token, context, and workspace totals are informational. Failed refreshes, filter writes, and manual moves report errors in the board banner. Manual moves accept only known blank Inbox/Ready cards.
+Only the task-count tiles filter by status; token, context, and workspace totals are informational. Failed refreshes, filter writes, and manual moves report errors in the board banner. Manual moves accept only known blank Inbox/Ready cards.
 
-The board keeps search, workspace, and status visible; View options contains the remaining filters and display preferences. Selecting a status focuses its column. Agent hierarchies scroll within the task card, with model and usage details behind a per-agent disclosure. Unsupported cost totals are omitted; Diagnostics still lists unavailable capabilities.
+The board keeps search, workspace, and status visible; View options contains the remaining filters and display preferences. Selecting a status focuses its column. Agent hierarchies scroll within the task card, with model and usage details behind a per-agent disclosure. Unsupported cost totals are omitted. A memory-only preference store is reported next to the board title.

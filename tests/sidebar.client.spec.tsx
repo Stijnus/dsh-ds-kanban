@@ -19,7 +19,7 @@ function sidebarProps(wide: boolean, open: boolean, actions: Record<string, Retu
     useWorkspaces: (select: (snapshot: { items: unknown[] }) => unknown) => select({ items: [] }),
     useSessionPendingInteraction: (select: (snapshot: Set<string>) => unknown) => select(new Set()),
     useRuntime: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
-    actions: { open: vi.fn(), close: vi.fn(), setNewTaskOpen: vi.fn(), setDiagnosticsOpen: vi.fn(), setError: vi.fn(), ...actions },
+    actions: { open: vi.fn(), close: vi.fn(), setNewTaskOpen: vi.fn(), setError: vi.fn(), ...actions },
   } as unknown as SidebarActionProps
 }
 

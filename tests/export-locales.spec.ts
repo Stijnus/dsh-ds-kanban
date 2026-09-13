@@ -6,7 +6,7 @@ import { en, zh } from '../src/client/locales.ts'
 const card: BoardCard = {
   id: 'one', title: 'Private, task', workspace: 'Repo', column: 'done', archived: false,
   running: false, waiting: false, updatedAt: Date.UTC(2026, 0, 1), blank: false,
-  totalTokens: 12, subagents: 0,
+  totalTokens: 12,
 }
 
 describe('privacy-bounded export and locales', () => {

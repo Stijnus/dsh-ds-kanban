@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { KanbanBoardProps } from './contracts.ts'
+import { errorText } from './board.ts'
 
 interface AgentListProps {
   readonly parentId: SessionId
@@ -72,7 +73,7 @@ export function AgentList({ parentId, props, ancestors, managed = false, visible
       </div>
     })}
     {!managed && <button type="button" onClick={() => { void props.refreshSubagents(parentId).catch(cause => {
-      props.actions.setError(cause instanceof Error ? cause.message : String(cause))
+      props.actions.setError(errorText(cause))
     }) }}>{t('agents.retry')}</button>}
   </div>
 }

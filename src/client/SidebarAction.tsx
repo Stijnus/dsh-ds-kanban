@@ -1,6 +1,7 @@
 /** Sidebar footer action opening the shared DS Kanban overlay. */
 import { useMemo } from 'react'
-import { IconChecklistOutline14, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconChecklistOutline14 } from './icons.tsx'
 import { createCardProjector, isAttention } from './board.ts'
 import type { SidebarActionProps } from './contracts.ts'
 import { DEFAULT_SETTINGS } from '../settings.ts'

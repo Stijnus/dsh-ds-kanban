@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import {
   IconArchiveOutline20, IconChevronLeftOutline14, IconCopyOutline16, IconPlusOutline16,
   IconRefreshOutline16, IconStopFill16,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from './icons.tsx'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { BOARD_COLUMNS, aggregateStats, attentionReason, contextTone, createCardProjector, dropColumn, errorText, filterCards, groupCards, staleMinutes, type BoardCard, type BoardColumn } from './board.ts'

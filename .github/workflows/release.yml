@@ -3,6 +3,9 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Manual dispatch is used to retry the publish jobs for an existing version
+  # without moving the release tag. The GitHub Release job is tag-only.
+  workflow_dispatch:
 
 jobs:
   checks:
@@ -31,6 +34,7 @@ jobs:
 
   github-release:
     needs: checks
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,6 +77,9 @@ jobs:
           # NODE_AUTH_TOKEN placeholder in .npmrc.
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Node 22 ships npm 10, which cannot use OIDC trusted publishing.
+      - name: Install npm for trusted publishing
+        run: npm install --global 'npm@^11.5.1'
       - name: npm supports trusted publishing
         run: |
           version="$(npm --version)"

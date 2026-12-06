@@ -22,7 +22,7 @@ function fixture(dictionary: Record<KanbanKey, string> = en) {
   }
   const props = {
     useSessions: (select: (value: SessionListState) => unknown) => select(state),
-    useSessionPendingInteraction: (select: (value: Map<string, unknown>) => unknown) => select(new Map()),
+    useSessionStatus: (select: (value: Map<string, unknown>) => unknown) => select(new Map()),
     setSubagentCatalogOpen: vi.fn(), openSubagent: vi.fn(), refreshSubagents: vi.fn(async () => {}),
     actions: { setError: vi.fn() },
     t: (key: KanbanKey, values: Record<string, unknown> = {}) => Object.entries(values).reduce<string>(
@@ -117,7 +117,8 @@ describe('whole agent tree', () => {
   it('counts descendants while collapsed and keeps filtered matches with their ancestors', () => {
     const { state, props, grandchild } = nested()
     const pending = new Map([[grandchild, { kind: 'approval' }]])
-    props.useSessionPendingInteraction = (select => select(pending as never)) as KanbanBoardProps['useSessionPendingInteraction']
+    const status = new Map([[grandchild, { pendingInteraction: { kind: 'approval' } }]])
+    Object.assign(props as object, { useSessionStatus: (select: (snapshot: unknown) => unknown) => select(status) })
     const tree = projectAgentTree(parent, state.subagentsByParent, pending, 'waiting')
     expect(tree).toMatchObject({ total: 2, running: 1, awaiting: 1, incomplete: false })
     expect([...tree.visible]).toEqual([grandchild, child])

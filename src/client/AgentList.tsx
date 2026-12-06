@@ -1,8 +1,10 @@
 /** On-demand direct-child catalogs; opening a row uses Harness subagent navigation. */
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps } from './contracts.ts'
-import { errorText } from './board.ts'
+import { errorText, pendingBySession } from './board.ts'
+import { subagentCatalogs } from './agent-tree.ts'
 
 interface AgentListProps {
   readonly parentId: SessionId
@@ -15,8 +17,10 @@ interface AgentListProps {
 /** Observe catalog membership while expanded, without opening child transcripts. */
 export function AgentList({ parentId, props, ancestors, managed = false, visibleIds }: AgentListProps) {
   const sessions = props.useSessions(snapshot => snapshot)
-  const pending = props.useSessionPendingInteraction(snapshot => snapshot)
-  const catalog = sessions.subagentsByParent[parentId]
+  const status = (props as unknown as SessionStatusProps).useSessionStatus(snapshot => snapshot)
+  const pending = pendingBySession(status)
+  const catalogs = subagentCatalogs(sessions)
+  const catalog = catalogs[parentId]
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const { t, setSubagentCatalogOpen } = props
   useEffect(() => {

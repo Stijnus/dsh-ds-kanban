@@ -52,7 +52,7 @@ function boardProps(
       select({ phase: 'ready', ids: [], byId: {}, subagentsByParent: {} }),
     useWorkspaces: (select: (snapshot: { items: unknown[]; archivedSessionIds: string[] }) => unknown) =>
       select({ items: [], archivedSessionIds: [] }),
-    useSessionPendingInteraction: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
+    useSessionStatus: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
     useRuntime: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
     useConnectionGeneration: (select: (snapshot: number) => unknown) => select(1),
     actions: {

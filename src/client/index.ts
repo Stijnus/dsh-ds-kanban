@@ -19,8 +19,9 @@ import { en, zh, type KanbanKey } from './locales.ts'
 import { createRuntimeSource } from './runtime.ts'
 import { SidebarAction } from './SidebarAction.tsx'
 import { createKanbanViewStore } from './store.ts'
+import { createKanbanSettingsScope } from './local-settings.ts'
 import { styles } from './styles.ts'
-import { DEFAULT_SETTINGS, SETTINGS_NAMESPACE, decodeSettings, type KanbanSettings, type ManualColumn } from '../settings.ts'
+import { DEFAULT_SETTINGS, type ManualColumn } from '../settings.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -31,7 +32,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 /** Services the browser plugin consumes. */
 export const inject = [
-  'slots', 'sessions', 'workspaces', 'locale', 'connection', 'settingsScope', 'remote',
+  'slots', 'sessions', 'workspaces', 'locale', 'connection', 'remote',
   'remote.agentPresets',
 ]
 
@@ -43,10 +44,7 @@ export function apply(ctx: Context): void {
   const sessions = ctx.get('sessions') as ISessions
   const workspaces = ctx.get('workspaces') as IWorkspaces
   const connection = ctx.get('connection') as ConnectionHandle
-  const settings = ctx.settingsScope.bind<KanbanSettings>({
-    namespace: SETTINGS_NAMESPACE,
-    decode: decodeSettings,
-  })
+  const settings = createKanbanSettingsScope()
   const remote = ctx.remote
   const runtime = createRuntimeSource(sessions)
   const viewStore = createKanbanViewStore()
@@ -83,12 +81,17 @@ export function apply(ctx: Context): void {
         sessions.open(sessionId)
         viewActions.close()
       },
+      // Harness 0.2.x opens a child transcript by session id; the alpha
+      // `openSubagent(address)` entry point no longer exists.
       openSubagent: address => {
-        sessions.openSubagent(address)
+        sessions.open(address.childSessionId)
         viewActions.close()
       },
-      setSubagentCatalogOpen: (id, open) => sessions.setSubagentCatalogOpen(id, open),
-      refreshSubagents: id => sessions.refreshSubagents(id),
+      // 0.2.x already publishes each Session's subagent catalog through its
+      // projections, so there is no catalog to open and nothing to release.
+      setSubagentCatalogOpen: () => {},
+      // No per-parent refresh exists; refresh the Session list instead.
+      refreshSubagents: () => sessions.refresh(),
       refresh: () => sessions.refresh(),
       archiveTask: async (sessionId) => {
         await workspaces.archiveSession(sessionId)

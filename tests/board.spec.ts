@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionPendingInteractionSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { GoalId, GoalProjection, GoalPhase } from '@deepseek-ai/dsh-goal/client'
+import type { SessionStatusSnapshot } from '../src/client/board.ts'
 import {
   aggregateStats, attentionReason, contextTone, createCardProjector, dropColumn, filterCards, groupCards, projectCards, staleMinutes, STALE_RUNNING_MINUTES, type BoardCard, type BoardColumn,
 } from '../src/client/board.ts'
@@ -55,7 +55,7 @@ describe('board projection', () => {
   })
 
   it('maps authoritative state with precedence over manual placement', () => {
-    const pending: SessionPendingInteractionSnapshot = new Map([[sid('wait'), { kind: 'approval', key: 'approval:1', sessionId: sid('wait') }]])
+    const pending: SessionStatusSnapshot = new Map([[sid('wait'), { pendingInteraction: { kind: 'approval', key: 'approval:1', sessionId: sid('wait') } }]])
     const rows = [
       summary('idle'),
       summary('run', { running: true }),
@@ -97,7 +97,7 @@ describe('board projection', () => {
     expect(project(true, null, 0).column).toBe('running')
     expect(project(false, 'Failed', 0).column).toBe('blocked')
     expect(project(false, null, 1)).toMatchObject({ column: 'idle', queueLength: 1 })
-    expect(project(true, null, 0, new Map([[sid('task'), { key: 'q1', kind: 'question', sessionId: sid('task') }]])).column).toBe('waiting')
+    expect(project(true, null, 0, new Map([[sid('task'), { pendingInteraction: { key: 'q1', kind: 'question', sessionId: sid('task') } }]])).column).toBe('waiting')
   })
 
   it('clears removed goal and failure fields while retaining unrelated card identities', () => {
@@ -117,7 +117,7 @@ describe('board projection', () => {
   it('recomputes attention when an interaction is replaced or cleared', () => {
     const row = summary('one', { running: true })
     const reason = (kind?: string) => {
-      const pending = new Map(kind === undefined ? [] : [[sid('one'), { key: kind, kind, sessionId: sid('one') }]])
+      const pending: SessionStatusSnapshot = new Map(kind === undefined ? [] : [[sid('one'), { pendingInteraction: { key: kind, kind, sessionId: sid('one') } }]])
       return attentionReason(projectCards(sessions([row]), workspaces, pending, {}, {})[0]!, 80)
     }
     expect(reason('approval')).toBe('approval')

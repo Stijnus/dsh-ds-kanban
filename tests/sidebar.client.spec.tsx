@@ -17,7 +17,7 @@ function sidebarProps(wide: boolean, open: boolean, actions: Record<string, Retu
     useSessions: (select: (snapshot: { phase: string; ids: string[]; byId: Record<string, unknown> }) => unknown) =>
       select({ phase: 'ready', ids: [], byId: {} }),
     useWorkspaces: (select: (snapshot: { items: unknown[] }) => unknown) => select({ items: [] }),
-    useSessionPendingInteraction: (select: (snapshot: Set<string>) => unknown) => select(new Set()),
+    useSessionStatus: (select: (snapshot: Map<string, { pendingInteraction?: { kind?: string } }>) => unknown) => select(new Map()),
     useRuntime: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
     actions: { open: vi.fn(), close: vi.fn(), setNewTaskOpen: vi.fn(), setError: vi.fn(), ...actions },
   } as unknown as SidebarActionProps

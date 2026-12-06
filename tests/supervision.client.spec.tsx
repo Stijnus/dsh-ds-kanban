@@ -40,7 +40,7 @@ function props(dictionary: Record<KanbanKey, string> = en): KanbanBoardProps {
     archiveTask: vi.fn(), cancelTask: vi.fn(), copyTaskId: vi.fn(),
     useSessions: (select: (snapshot: { subagentsByParent: Record<string, unknown> }) => unknown) =>
       select({ subagentsByParent: {} }),
-    useSessionPendingInteraction: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
+    useSessionStatus: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
     setSubagentCatalogOpen: vi.fn(), refreshSubagents: vi.fn(async () => {}), openSubagent: vi.fn(),
   } as unknown as KanbanBoardProps
 }
@@ -66,7 +66,7 @@ describe('agent supervision presentation', () => {
   it('opens existing sessions for attention without answering or retaining an obsolete request', () => {
     const cardProps = props()
     const current = (kind: string) => projectCards(rows({ running: true }), workspaces,
-      new Map([[id, { sessionId: id, kind, key: `request-${kind}` }]]), {}, {})[0]!
+      new Map([[id, { pendingInteraction: { sessionId: id, kind, key: `request-${kind}` } }]]), {}, {})[0]!
     const view = render(<TaskCard card={current('approval')} settings={DEFAULT_SETTINGS} props={cardProps} />)
     expect(screen.getByRole('button', { name: en['attention.approval'] })).toBeDefined()
     view.rerender(<TaskCard card={current('question')} settings={DEFAULT_SETTINGS} props={cardProps} />)

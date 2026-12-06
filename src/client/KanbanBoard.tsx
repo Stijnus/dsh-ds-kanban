@@ -11,6 +11,7 @@ import {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { BOARD_COLUMNS, aggregateStats, attentionReason, contextTone, createCardProjector, dropColumn, errorText, filterCards, groupCards, staleMinutes, type BoardCard, type BoardColumn } from './board.ts'
+import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps, PresetOption } from './contracts.ts'
 import { workspaceId } from './contracts.ts'
 import { DENSITIES, DEFAULT_SETTINGS, SORT_ORDERS, TIME_MODES, type Density, type KanbanSettings, type SortOrder, type TimeMode } from '../settings.ts'
@@ -301,15 +302,15 @@ export function KanbanBoard(props: KanbanBoardProps) {
   const settings = settingsSnapshot.value ?? DEFAULT_SETTINGS
   const sessions = props.useSessions(snapshot => snapshot)
   const workspaces = props.useWorkspaces(snapshot => snapshot)
-  const pending = props.useSessionPendingInteraction(snapshot => snapshot)
+  const status = (props as unknown as SessionStatusProps).useSessionStatus(snapshot => snapshot)
   const runtime = props.useRuntime(snapshot => snapshot)
   const connection = props.useConnectionGeneration(snapshot => snapshot)
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const projectCards = useMemo(createCardProjector, [])
   const allCards = useMemo(
-    () => projectCards(sessions, workspaces, pending, runtime, settings.manual),
-    [projectCards, sessions, workspaces, pending, runtime, settings.manual],
+    () => projectCards(sessions, workspaces, status, runtime, settings.manual),
+    [projectCards, sessions, workspaces, status, runtime, settings.manual],
   )
   const cards = useMemo(
     () => filterCards(allCards, settings, search),

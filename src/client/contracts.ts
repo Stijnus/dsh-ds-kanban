@@ -1,7 +1,8 @@
 /** Slot and injected contracts for DS Kanban's two shell contributions. */
 import type { ConnectionGenerationState } from '@deepseek-ai/dsh-client-connection/client'
 import type { HostObservable, PropsHooks, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SettingsScope } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { KanbanSettingsScope } from './local-settings.ts'
+import type { SessionStatusSnapshot } from './board.ts'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -18,7 +19,7 @@ export type { PresetOption } from './actions.ts'
 export type KanbanHooks = {
   runtime: HostObservable<RuntimeSnapshot>
   connectionGeneration: ConnectionGenerationState
-  kanbanSettings: SettingsScope<KanbanSettings>
+  kanbanSettings: KanbanSettingsScope
 }
 
 export interface KanbanInjected {
@@ -35,6 +36,16 @@ export interface KanbanInjected {
   listPresets: () => Promise<readonly PresetOption[]>
   setSetting: <K extends keyof KanbanSettings>(field: K, value: KanbanSettings[K]) => Promise<void>
   setManual: (sessionId: SessionId, column: ManualColumn) => Promise<void>
+}
+
+/**
+ * Harness 0.2.x replaced the alpha `useSessionPendingInteraction` prop with
+ * `useSessionStatus`, whose per-Session rows carry `pendingInteraction`. The
+ * vendored alpha typings still declare only the old prop, so components reach
+ * the live one through this cast rather than forking the slot prop type.
+ */
+export interface SessionStatusProps {
+  useSessionStatus: <T>(select: (snapshot: SessionStatusSnapshot) => T) => T
 }
 
 export type KanbanBoardProps = PropsRuntime<'shell.overlay'>

@@ -1,15 +1,20 @@
 /** Card-level descendant totals remain live while the hierarchy is collapsed. */
 import { useEffect, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps } from './contracts.ts'
 import { AgentList } from './AgentList.tsx'
+import { pendingBySession } from './board.ts'
+import { subagentCatalogs } from './agent-tree.ts'
 import { projectAgentTree, type AgentFilter } from './agent-tree.ts'
 import { errorText } from './board.ts'
 
 /** Observe reachable catalogs for this visible task, releasing them when the card unmounts. */
 export function AgentTree({ parentId, props }: { readonly parentId: SessionId; readonly props: KanbanBoardProps }) {
-  const catalogs = props.useSessions(snapshot => snapshot.subagentsByParent)
-  const pending = props.useSessionPendingInteraction(snapshot => snapshot)
+  const sessions = props.useSessions(snapshot => snapshot)
+  const catalogs = subagentCatalogs(sessions)
+  const status = (props as unknown as SessionStatusProps).useSessionStatus(snapshot => snapshot)
+  const pending = pendingBySession(status)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<AgentFilter>('all')
   const tree = projectAgentTree(parentId, catalogs, pending, filter)

@@ -1,7 +1,6 @@
 /** Pure board projection from authoritative Harness Client snapshots. */
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionPendingInteractionSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-agent-presets/types'
 import type {} from '@deepseek-ai/dsh-session-stats/client'
 import type {} from '@deepseek-ai/dsh-token-meter/client'
@@ -22,6 +21,28 @@ export interface RuntimeSessionState {
 export type RuntimeSnapshot = Readonly<Record<string, RuntimeSessionState>>
 
 /** One card projected for display. Undefined optional facts stay hidden. */
+export interface SessionStatusEntry {
+  readonly pendingInteraction?: { readonly kind?: string } | undefined
+}
+
+/** Live per-Session status map exposed by the slots' `useSessionStatus` hook. */
+export type SessionStatusSnapshot = ReadonlyMap<string, SessionStatusEntry>
+
+/**
+ * Keep only Sessions waiting on the user, as the pending-interaction map the
+ * agent tree consumes.
+ * @param status - live per-Session status map.
+ * @returns Session ids mapped to their pending interaction.
+ */
+export function pendingBySession(status: SessionStatusSnapshot): ReadonlyMap<string, { readonly kind?: string }> {
+  const pending = new Map<string, { readonly kind?: string }>()
+  if (status === undefined) return new Map()
+  for (const [id, entry] of status) {
+    if (entry.pendingInteraction !== undefined) pending.set(id, entry.pendingInteraction)
+  }
+  return pending
+}
+
 export interface BoardCard {
   readonly id: string
   readonly title: string
@@ -123,7 +144,7 @@ function cardColumn(
 export function projectCards(
   sessions: SessionListState,
   workspaces: WorkspaceSnapshot,
-  pending: SessionPendingInteractionSnapshot,
+  status: SessionStatusSnapshot,
   runtime: RuntimeSnapshot,
   manual: Readonly<Record<string, ManualColumn>>,
 ): BoardCard[] {
@@ -142,8 +163,8 @@ export function projectCards(
       ? undefined
       : usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens
     const context = contextPercent(summary)
-    const isWaiting = pending.has(id)
-    const interaction = pending.get(id)
+    const interaction = status.get(id)?.pendingInteraction
+    const isWaiting = interaction !== undefined
     return [{
       id,
       title: summary.displayTitle,
@@ -153,7 +174,7 @@ export function projectCards(
       archived: archived.has(id),
       running: summary.running || run?.running === true,
       waiting: isWaiting,
-      ...(interaction === undefined ? {} : { interactionKind: interaction.kind }),
+      ...(interaction?.kind === undefined ? {} : { interactionKind: interaction.kind }),
       ...(run?.lastAgentError ? { failure: run.lastAgentError } : {}),
       ...(goal == null ? {} : { goal }),
       ...(run === undefined ? {} : { queueLength: run.queueLength }),

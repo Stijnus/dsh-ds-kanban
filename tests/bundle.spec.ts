@@ -10,9 +10,10 @@ describe('browser bundle compatibility', () => {
     expect(source).not.toContain('@deepseek-ai/dsh-client-runtime')
     expect(source).not.toContain('@deepseek-ai/schemastery')
     const required = [...source.matchAll(/require\("([^"]+)"\)/gu)].map(match => match[1])
+    // The page board renders in the slot site (no portal) and owns its icons,
+    // so react-dom and the primitives package are no longer required.
     expect(new Set(required)).toEqual(new Set([
-      'react', 'react/jsx-runtime', 'react-dom',
-      '@deepseek-ai/dsh-client-store', '@deepseek-ai/dsh-client-ui-primitives',
+      'react', 'react/jsx-runtime', '@deepseek-ai/dsh-client-store',
     ]))
   })
 })

@@ -1,9 +1,7 @@
 /** Typed English and Chinese DS Kanban dictionaries. */
 export const en = {
   title: 'DS Kanban',
-  'sidebar.open': 'Open DS Kanban',
   'sidebar.attention': '{count} tasks need attention',
-  back: 'Back to session',
   newTask: 'New task',
   'filters.options': 'View options',
   'agents.details': 'Model & usage',
@@ -139,9 +137,7 @@ export type KanbanKey = keyof typeof en
 
 export const zh: Record<KanbanKey, string> = {
   title: 'DS 看板',
-  'sidebar.open': '打开 DS 看板',
   'sidebar.attention': '{count} 个任务需要处理',
-  back: '返回会话',
   newTask: '新建任务',
   'filters.options': '视图选项',
   'agents.details': '模型与用量',

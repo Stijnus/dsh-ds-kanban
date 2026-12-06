@@ -34,7 +34,7 @@ describe('card keyboard navigation', () => {
   })
 })
 
-interface ViewSnapshot { open: boolean; newTaskOpen: boolean; error: string | undefined }
+interface ViewSnapshot { newTaskOpen: boolean; error: string | undefined }
 
 function boardProps(
   state: Partial<ViewSnapshot>,
@@ -44,7 +44,7 @@ function boardProps(
   return {
     t: (key: string) => key,
     useStore: (select: (snapshot: ViewSnapshot) => unknown) => select({
-      open: false, newTaskOpen: false, error: undefined, ...state,
+      newTaskOpen: false, error: undefined, ...state,
     }),
     useKanbanSettings: (select: (snapshot: { value: unknown; mode: 'host' | 'memory' }) => unknown) =>
       select({ value: DEFAULT_SETTINGS, mode: 'memory' }),
@@ -56,7 +56,7 @@ function boardProps(
     useRuntime: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
     useConnectionGeneration: (select: (snapshot: number) => unknown) => select(1),
     actions: {
-      open: vi.fn(), close: vi.fn(), setNewTaskOpen: vi.fn(),
+      close: vi.fn(), setNewTaskOpen: vi.fn(),
       setError: vi.fn(), ...actions,
     },
     openTask: vi.fn(), refresh: vi.fn(async () => {}), archiveTask: vi.fn(async () => {}),
@@ -107,10 +107,10 @@ describe('card context progress bar', () => {
   })
 })
 
-describe('board close paths', () => {
+describe('board page and dialog behaviour', () => {
   it('renders as a panel page: inline, no back control, and Escape leaves it alone', () => {
     const close = vi.fn()
-    const view = render(<KanbanBoard {...boardProps({ open: true }, { close })} />)
+    const view = render(<KanbanBoard {...boardProps({}, { close })} />)
     // A page renders in the slot site instead of portalling over the shell.
     expect(view.container.contains(view.container.querySelector('.dsk-root'))).toBe(true)
     expect(view.queryByRole('button', { name: 'back' })).toBeNull()
@@ -121,7 +121,7 @@ describe('board close paths', () => {
   it('closes the new-task dialog with Escape when the board is a page', () => {
     const close = vi.fn()
     const setNewTaskOpen = vi.fn()
-    render(<KanbanBoard {...boardProps({ open: true, newTaskOpen: true }, { close, setNewTaskOpen })} />)
+    render(<KanbanBoard {...boardProps({ newTaskOpen: true }, { close, setNewTaskOpen })} />)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(setNewTaskOpen).toHaveBeenCalledWith(false)
     expect(close).not.toHaveBeenCalled()
@@ -131,7 +131,7 @@ describe('board close paths', () => {
     const close = vi.fn()
     const setNewTaskOpen = vi.fn()
     const createTask = vi.fn(async () => 'created')
-    render(<KanbanBoard {...boardProps({ open: true, newTaskOpen: true }, { close, setNewTaskOpen }, { createTask })} />)
+    render(<KanbanBoard {...boardProps({ newTaskOpen: true }, { close, setNewTaskOpen }, { createTask })} />)
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('new.prompt'), { target: { value: 'Do the work' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'new.create' }))
@@ -142,7 +142,7 @@ describe('board close paths', () => {
 
   it('surfaces a failed creation inside the dialog', async () => {
     const createTask = vi.fn(async () => { throw new Error('boom') })
-    render(<KanbanBoard {...boardProps({ open: true, newTaskOpen: true }, {}, { createTask })} />)
+    render(<KanbanBoard {...boardProps({ newTaskOpen: true }, {}, { createTask })} />)
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('new.prompt'), { target: { value: 'Do it' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'new.create' }))
@@ -163,7 +163,7 @@ describe('board close paths', () => {
 
 describe('board controls', () => {
   it('keeps informational totals out of the button tab order', () => {
-    render(<KanbanBoard {...boardProps({ open: true }, {})} />)
+    render(<KanbanBoard {...boardProps({}, {})} />)
     for (const name of ['stats.tokens', 'stats.context', 'stats.workspaces']) {
       expect(screen.queryByRole('button', { name: new RegExp(name) })).toBeNull()
       expect(screen.getByText(name)).toBeDefined()
@@ -173,7 +173,7 @@ describe('board controls', () => {
 
   it('reports failed refreshes and filter writes', async () => {
     const setError = vi.fn()
-    const props = boardProps({ open: true }, { setError }, {
+    const props = boardProps({}, { setError }, {
       refresh: vi.fn(async () => { throw new Error('refresh disconnected') }),
       setSetting: vi.fn(async () => { throw new Error('settings disconnected') }),
     })
@@ -188,7 +188,7 @@ describe('board controls', () => {
 
 describe('focused board layout', () => {
   it('renders only the selected status column and keeps view options collapsed', () => {
-    const props = boardProps({ open: true }, {}, {
+    const props = boardProps({}, {}, {
       useKanbanSettings: (select: (value: unknown) => unknown) => select({ value: { ...DEFAULT_SETTINGS, status: 'running' }, mode: 'memory' }),
       useSessions: (select: (value: unknown) => unknown) => select({ phase: 'ready', ids: ['run'], byId: { run: { id: 'run', displayTitle: 'Running task', blank: false, running: true, updatedAt: 1 } }, subagentsByParent: {} }),
       setSubagentCatalogOpen: vi.fn(),

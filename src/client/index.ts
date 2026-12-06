@@ -37,7 +37,7 @@ export const inject = [
 ]
 
 /**
- * Register the sidebar action, full-shell overlay, dictionaries, styles, and live sources.
+ * Register the board page, its panel-list icon, dictionaries, styles, and live sources.
  * @param ctx - Client root Context.
  */
 export function apply(ctx: Context): void {
@@ -112,8 +112,8 @@ export function apply(ctx: Context): void {
   }
 
   // Harness 0.2.x exposes a `main` page slot that the vendored 0.1.2-alpha
-  // typings do not declare. Its composed prop kit is the same one the shell
-  // overlay received (store, injected face, hooks, locale and slot hooks), so
+  // typings do not declare. Its composed prop kit (store, injected face,
+  // hooks, locale and slot hooks) matches what root-scope slots receive, so
   // register through a narrow cast instead of forking the component contract.
   type UnlistedSlot = {
     inject(name: string, factory: () => () => void): void

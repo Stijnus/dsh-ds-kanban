@@ -345,11 +345,6 @@ export function KanbanBoard(props: KanbanBoardProps) {
       <strong>{value}</strong><span>{label}</span>
     </button>
   const renderBoard = (scopeCards: readonly BoardCard[]) => <Columns cards={scopeCards} settings={settings} props={props} />
-  // The shell's overlay layer sits below the floating panel toggles and the
-  // details/bottom panels, so a full-shell board rendered there collects the
-  // shell's icons over its toolbar. The Settings panel precedent renders
-  // full-viewport surfaces at the top stacking level; the portal does the same
-  // for the board without touching the shell.
   return (
     <div className="dsk-root" data-density={settings.density} onKeyDown={onKeyDown}>
       <header className="dsk-topbar">

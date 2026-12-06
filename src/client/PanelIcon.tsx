@@ -1,14 +1,11 @@
 /** Sidebar panel-list mark: the board's checklist glyph plus its attention count. */
 import { useMemo } from 'react'
 import { createCardProjector, isAttention } from './board.ts'
-import type { SessionStatusProps, SidebarActionProps } from './contracts.ts'
+import type { PanelIconProps, SessionStatusProps } from './contracts.ts'
 import { IconChecklistOutline14 } from './icons.tsx'
 import { DEFAULT_SETTINGS } from '../settings.ts'
 
-/** Owner share plus the hooks, locale, and Session facts the count needs. */
-export type PanelIconProps =
-  Pick<SidebarActionProps, 't' | 'useRuntime' | 'useKanbanSettings' | 'useSessions' | 'useWorkspaces'>
-  & { readonly size?: number; readonly active?: boolean }
+export type { PanelIconProps }
 
 /**
  * Render the panel mark at the sidebar's requested size and overlay the live

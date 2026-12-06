@@ -48,16 +48,28 @@ export interface SessionStatusProps {
   useSessionStatus: <T>(select: (snapshot: SessionStatusSnapshot) => T) => T
 }
 
+/**
+ * The board's composed props. The vendored 0.1.2 typings do not declare the
+ * 0.2.x `main` slot, so the root runtime share comes from the shell overlay,
+ * whose standard props are the same.
+ */
 export type KanbanBoardProps = PropsRuntime<'shell.overlay'>
   & PropsStore<ReturnType<typeof createKanbanViewStore>>
   & PropsHooks<KanbanHooks>
   & Omit<KanbanInjected, 'hooks'>
   & PropsLocale<'dsKanban'>
 
-export type SidebarActionProps = PropsRuntime<'sidebar.footer.action'>
-  & PropsStore<ReturnType<typeof createKanbanViewStore>>
+/**
+ * Sidebar panel-icon props: the icon owner share plus the hooks, locale, and
+ * Session facts the attention badge projects. The vendored 0.1.2 typings omit
+ * `sidebar.panellist`, so the root runtime kit comes from the footer slot's
+ * structurally compatible standard props.
+ */
+export type PanelIconProps =
+  Pick<PropsRuntime<'sidebar.footer.action'>, 'useSessions' | 'useWorkspaces'>
   & PropsHooks<Pick<KanbanHooks, 'runtime' | 'kanbanSettings'>>
   & PropsLocale<'dsKanban'>
+  & { readonly size?: number; readonly active?: boolean }
 
 /** Narrow Workspace form ids without exposing a raw string to Host calls. */
 export function workspaceId(value: string): WorkspaceId | undefined {

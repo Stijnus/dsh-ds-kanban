@@ -1,138 +1,439 @@
-# dsh-ds-kanban
+# DS Kanban
+
+[![CI](https://github.com/Stijnus/dsh-ds-kanban/actions/workflows/ci.yml/badge.svg)](https://github.com/Stijnus/dsh-ds-kanban/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Stijnus/dsh-ds-kanban)](https://github.com/Stijnus/dsh-ds-kanban/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Harness Web](https://img.shields.io/badge/Harness%20Web-0.2.x-5a4bff)](https://github.com/Stijnus/dsh-ds-kanban)
 
 English | [中文](README.zh.md)
 
-## Summary
+DS Kanban turns your DeepSeek Harness sessions into a live operations board. It is an installable plugin bundle for DeepSeek Harness Web: a sidebar panel page that projects the sessions, workspaces, goals, and subagents Harness already owns. There is no second task database, no extra server, and no model-facing tool.
 
-DS Kanban is an external bundle-format plugin for DeepSeek Harness Web. It adds a sidebar action and a full-shell live board without replacing the Harness application shell or storing a second task database. Session, Workspace, projection, pending-interaction, and connection services remain authoritative; the plugin stores only Inbox/Ready placement and presentation preferences in the existing authenticated settings capability. The package is installable into any profile with the `dsh plugin` commands below and requires a Harness release on the `0.1.2-alpha.1` service vocabulary or newer.
+- Seven live columns: Inbox, Ready, Running, Waiting, Blocked or failed, Idle, Goal complete.
+- Live statistics, full-text search, workspace/status/preset filters, workspace grouping, density and timestamp controls.
+- An attention count on the sidebar icon for tasks that wait on you, fail, block, or approach their context limit.
+- Durable goal and subagent visibility without opening transcripts.
+- Create tasks, open sessions, stop a turn, archive, copy task IDs, and export JSON or CSV.
+- Keyboard navigation, focus management, light/dark theme tokens, and English/Chinese UI following the Harness locale.
+- No polling, no telemetry, and no requests outside the local Harness connection.
 
-## Table of Contents
+## Contents
 
-- [Install this package](#install-this-package)
-- [Operate the board](#operate-the-board)
-- [Understand the implementation](#understand-the-implementation)
-- [Security and privacy](#security-and-privacy)
-- [Supported and unavailable capabilities](#supported-and-unavailable-capabilities)
-- [Build from source](#build-from-source)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Development](#development)
 - [Troubleshooting](#troubleshooting)
-- [Model Experience](#model-experience)
-- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Security and privacy](#security-and-privacy)
+- [Limitations and unsupported data](#limitations-and-unsupported-data)
+- [Model experience](#model-experience)
+- [Contributing](#contributing)
+- [License](#license)
 
------
+## Requirements
 
-<a id="install-this-package"></a>
-## Install this package
+| Requirement | Details |
+| --- | --- |
+| DeepSeek Harness | Harness Web **0.2.x**. The client integration uses the 0.2.x sidebar panel and main page slots; it is verified against `0.2.2-rc.5`. Older `0.1.x` clients are not supported. |
+| Profile | A profile that boots the Web client (`@deepseek-ai/dsh-web-app`) — for example the `web` profile used by `dsh web`, or your desktop profile. |
+| Browser | Any current browser engine with `localStorage` and modern CSS. The board runs inside the Harness Web UI and inherits its theme. |
+| Build toolchain | Only needed to build from source: Node `^22.19.0 || >=24.0.0` and pnpm 11. |
 
-Prerequisites: a DeepSeek Harness install with the `dsh` CLI and a target profile (the Web profile exposes the full board). Install, update, or removal changes profile composition and Client bundle discovery, so restart the profile's Host afterward. Choose one channel:
+> **Compatibility:** the plugin version and the Harness release move independently. This README documents the `0.3.x` line. If the board does not appear after installation, see [Troubleshooting](#troubleshooting).
 
-**npm (no build permission needed):**
+## Installation
 
-```text
-dsh plugin --profile <name> add dsh-ds-kanban
+Install the package into the profile you actually boot. `<profile>` below is that profile name — `web` for `dsh web`, or `desktop` for the desktop app. Installation changes profile composition and client bundle discovery, so **restart the profile's Host afterwards**.
+
+### Option 1 — Release tarball (recommended)
+
+Download `dsh-ds-kanban-<version>.tgz` from [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases), then install it from disk:
+
+```bash
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.3.3.tgz
 ```
 
-**Pinned git (source install; pnpm runs the package's `prepare` build once):**
+You can also hand pnpm the release URL directly:
 
-```text
-dsh plugin --profile <name> add github:Stijnus/dsh-ds-kanban#<sha-or-tag>
+```bash
+dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.3.3/dsh-ds-kanban-0.3.3.tgz
 ```
 
-A git install fetches sources, so pnpm ≥10 refuses the `prepare` build until it is allowed: copy the exact package key pnpm prints into the profile's `pnpm-workspace.yaml` `allowBuilds` map and re-run the `add`. Pin a commit or tag so a later push cannot silently change what runs; treat the allowance as permission to execute the package's build on your machine.
+The tarball ships the built Host and client bundles, so no build permission is required.
 
-**Release tarball (no build permission needed):**
+### Option 2 — Pinned git reference
 
-Download `dsh-ds-kanban-<version>.tgz` from the [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases) page, then:
-
-```text
-dsh plugin --profile <name> add ./dsh-ds-kanban-<version>.tgz
+```bash
+dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.3.3
 ```
 
-After the add and a Host restart, select **DS Kanban** in the sidebar. Update by adding the newer version of the package; remove the package and its ordered profile layer without deleting Harness sessions or Workspace data:
+A git install fetches sources, so pnpm runs the package's `prepare` build. pnpm 11+ blocks that build until it is allowed: copy the package key pnpm prints into the profile's `pnpm-workspace.yaml` under `allowBuilds` (pnpm 10 used the `onlyBuiltDependencies` list), then run the `add` command again. Pin a commit or tag so a later push cannot silently change what runs — and treat the allowance as permission to execute this package's build on your machine.
 
-```text
-dsh plugin --profile <name> remove dsh-ds-kanban
+### Option 3 — Plugins UI (local package)
+
+Extract the release tarball, then use **Plugins → Add plugin** in Harness and select the extracted package directory. This links the local copy rather than downloading a registry package; rebuild and relink after changing it.
+
+### About npm
+
+The package is not currently published on npm, so `dsh plugin --profile <profile> add dsh-ds-kanban` fails with "not found". Use a release tarball or a pinned git reference. If an npm release becomes available later, it is an equally valid channel.
+
+### Verify the install
+
+1. Restart the profile (quit and reopen the desktop app, or restart `dsh <profile>`).
+2. Open the sidebar panel list. **DS Kanban** should appear with a checklist icon alongside the other panel pages.
+3. Select it. The board page opens with the title **DS Kanban**.
+
+If the entry does not appear, check the Host startup output for a failed `dsh-ds-kanban` bundle row.
+
+### Update
+
+Repeat the install with the newer version, then restart:
+
+```bash
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.0.tgz
 ```
 
-Removing the package stops loading the board. The `ds-kanban` settings section remains user-owned data unless the operator explicitly removes it.
+The profile pins the exact tarball, URL, or git reference, so adding a newer spec replaces the old one.
 
-### What you get
+### Uninstall
 
-The sidebar badge counts waiting, failed, goal-blocked, and high-context-pressure tasks. The full board provides Inbox, Ready, Running, Waiting, Blocked or Failed, Idle, and Goal complete columns; live statistics; search and filters; Workspace grouping; density and timestamp controls; explicit JSON/CSV export; task creation; existing-task navigation; cancellation; archive; and task-ID copy. A Running card that stops reporting is flagged as stale, and the sort order can put the highest context pressure first. Automatic state always overrides manual Inbox/Ready placement.
+```bash
+dsh plugin --profile <profile> remove dsh-ds-kanban
+```
 
-<a id="operate-the-board"></a>
-## Operate the board
+Restart the profile. The board stops loading; Harness sessions, workspaces, and transcripts are untouched. Board preferences live in the browser (see [Configuration](#configuration)) and can be cleared separately.
 
-Click a card or focus it and press Enter to open its existing Harness task. Left and Right Arrow move focus between populated columns, `/` focuses search, and Escape closes the active board layer or dialog. The board covers the whole shell, including the sidebar, so its return paths never depend on the covered UI: opening the board moves focus onto the toolbar's **Back to session** control, and that control or a document-level Escape closes the board and restores focus to the sidebar action. Only blank Inbox/Ready cards are draggable; runtime, waiting, failed, completed, and archived facts cannot be overwritten by drag-and-drop. Archive and cancellation require confirmation. Failed archive, cancellation, or ID-copy actions surface an inline error banner with a dismiss control. Export contains the explicit card summary allowlist and never includes prompts, transcripts, credentials, tool results, or file contents.
+## Quick start
 
-### Read execution and goal state
+1. Open **DS Kanban** from the sidebar.
+2. Cards appear immediately from your live Harness sessions. A task that is executing lands in **Running**; one waiting on an approval or answer lands in **Waiting**.
+3. Select **New task**, choose a workspace (and optionally a preset), write the prompt, and create it. The real Harness session is created and opened.
+4. Click any card to open its underlying session. Drag a blank card between **Inbox** and **Ready** to order work that has not started.
+5. Use the sidebar badge to spot tasks that need you; its tooltip reports the count.
 
-A stopped, nonblank session is **Idle** unless Harness supplies a completed goal. **Goal complete** means the current durable goal is complete; it does not mean a reviewer accepted the work. Pending interactions, current execution, and failures take precedence over goal completion; queued work keeps a stopped session in Idle. The sidebar's unread-completion reminder is not used as evidence of task success.
+## Usage
 
-When Harness supplies the `goal` projection, cards show its objective, phase, rounds used against the cap, and recorded blocker explanation. Rounds measure continuation usage, not percentage complete. An active goal can be idle; the projection does not expose whether automatic continuation is armed. Open the session to use its existing goal controls. Missing or cleared goal projections remove the goal detail without affecting ordinary board operation.
+### Board columns
 
-Choose **Needs attention** in the Status filter to find pending approvals, questions, execution failures, blocked goals, and high context usage. Each attention card names the reason and opens the existing session's controls. Unknown interaction domains use a generic input-required action. These buttons navigate only: approval and answer submission remain with the current Harness interaction. Exports omit goal objectives and blocker explanations.
+Each card is one top-level Harness session, placed by the first matching rule:
 
-<a id="understand-the-implementation"></a>
-## Understand the implementation
+| Column | Meaning |
+| --- | --- |
+| **Inbox** | A blank session with no goal, no queued work, and no manual placement. This is the default landing column. |
+| **Ready** | A blank session that you manually moved here with drag and drop. |
+| **Running** | The session is currently executing a turn. |
+| **Waiting** | A pending interaction — approval, question, or another input request — blocks the session. |
+| **Blocked or failed** | The last agent attempt failed, or the durable goal is in the `blocked` phase. |
+| **Idle** | A stopped session that already has content or a goal, or one with queued messages. |
+| **Goal complete** | The durable goal projection reports `complete`. This is not a reviewer sign-off. |
 
-The package declares `dsh.bundle.patch` in [`package.json`](package.json). [`cordis.patch.yml`](cordis.patch.yml) inserts the Host settings registration. [`src/client/index.ts`](src/client/index.ts) contributes one sidebar footer action and one shell overlay through lifecycle-owned slots. [`src/client/board.ts`](src/client/board.ts) is the pure authoritative-state projection, while [`src/settings.ts`](src/settings.ts) owns the versioned manual placement and view preferences. [`ARCHITECTURE.md`](ARCHITECTURE.md) documents the ownership and update flow.
+State precedence, highest first:
 
-The Host adds no HTTP route. Browser mutations reuse authenticated Session, Workspace, Agent Preset, and settings RPC services already exposed by the Web profile. The existing settings provider validates the registered schema, revision-fences writes, and commits the plugin-owned section atomically.
+1. Waiting
+2. Running
+3. Blocked or failed
+4. Idle (queued work)
+5. Goal complete
+6. Idle (nonblank session or any goal)
+7. Inbox / Ready (manual placement, blank sessions only)
 
-<a id="security-and-privacy"></a>
+Automatic state always wins over manual placement. A stopped turn or the sidebar's unread-completion reminder never counts as success.
+
+### Cards and actions
+
+A card shows its title and status, workspace (or working directory / task ID), badges for archived state, queued messages, preset, next model, step and token counts, and context usage. When Harness publishes them, a goal block shows the objective, phase, rounds used against the cap, and any blocker reason.
+
+| Action | How |
+| --- | --- |
+| Open the task | Click the card, or focus it and press <kbd>Enter</kbd>. This opens the real Harness session. |
+| Copy task ID | Copy icon in the card footer. Failures appear in the board error banner. |
+| Stop the current turn | Stop icon while the task is running. Asks for confirmation; queued work is retained. |
+| Archive | Archive icon on a non-archived card. Asks for confirmation and is one-way in the current client API. |
+| Refresh | **Refresh tasks** in the toolbar. Agent-tree refresh does the same list refresh. |
+| Export | **Export JSON** or **Export CSV** in the toolbar. |
+
+A running card that has not reported activity for **10 minutes** gets a stale warning. The threshold is fixed projection policy, not a stored preference. Attention buttons only navigate to the session; approvals and answers stay with the Harness interaction that owns them.
+
+### Filtering, sorting, and statistics
+
+- **Search** matches task ID, title, workspace title, working directory, preset, provider, and model. Matching is case-insensitive.
+- **Workspace** limits the board to one workspace.
+- **Status** can show all statuses, a single column, or **Needs attention**. Selecting a single column focuses it at a readable width and hides the others; **Needs attention** keeps the full grid filtered to attention cards. Choose **All statuses** to restore the unfiltered grid.
+- **View options** contains the remaining controls: preset or model, sort order, density, timestamp format, **Active only** (running, waiting, or blocked), **Include archived**, and **Group by workspace**.
+
+Sort orders:
+
+| Order | Behaviour |
+| --- | --- |
+| Recent activity | Newest activity first (default). |
+| Oldest activity | Oldest activity first. |
+| Title | Alphabetical by title. |
+| Token usage | Most tokens first; tasks without usage data sort last. |
+| Context risk | Closest to the context limit first. |
+
+The statistics strip shows visible tasks, running tasks, waiting tasks, blocked or failed tasks, completed goals, total tokens, average context usage, and active workspaces. **Only the Visible/Running/Waiting/Blocked/Goals complete tiles filter the board**; token, context, and workspace tiles are informational. Average context shows **Unavailable** when no visible card exposes context data. The completed tile counts Goal complete cards under the current filters — it is not a "completed today" count. Child agent rows do not contribute to these totals.
+
+Each column initially renders 60 cards and reveals further cards in pages of 60. Filters and statistics still cover the complete matching set.
+
+### Keyboard and focus
+
+| Key | Action |
+| --- | --- |
+| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Move through controls. |
+| <kbd>Enter</kbd> on a focused card | Open that task. |
+| <kbd>←</kbd> / <kbd>→</kbd> on a focused card | Move focus to the first card in the next populated column. |
+| <kbd>/</kbd> | Focus the search field (when focus is not in an input or textarea). |
+| <kbd>Esc</kbd> | Close the **New task** dialog. The board is a page, so Escape does not close it. |
+
+The New task dialog traps Tab focus and restores focus to its opener when closed.
+
+### Creating tasks
+
+**New task** opens a dialog with workspace, agent preset, title, and initial prompt. The prompt is required; title is optional. Leave workspace or preset at their default options to use the Harness defaults. The preset list includes only healthy presets exposed by Harness.
+
+Creating a task performs the real Harness operations in order: create the session in the chosen workspace, select the preset, rename the session when a title was supplied, queue the prompt, and open the session. Duplicate submissions are coalesced while a creation is in flight. If a later step fails, the dialog reports the error and the created task remains on the board for recovery.
+
+### Subagents
+
+Each card summarizes the subagents published for its session, including a running count while the section is collapsed. **Show agents** expands the hierarchy; **All agents**, **Running agents**, and **Waiting agents** filter it while keeping ancestor paths. Each row shows its activity, its one-shot or continuable mode, and a **Model & usage** disclosure with the details Harness reports. Selecting an agent opens that subagent's session; **Refresh entire agent tree** refreshes the session list.
+
+Harness `0.2.x` publishes direct child sessions, so the tree is one level deep there. When a host exposes nested catalogs, deeper rows expand in place. Child rows always stay outside top-level filters, totals, and exports. Inactive does not imply success.
+
+### Goals and attention
+
+When Harness publishes a durable goal, the card shows its phase, objective, rounds used against the cap, and any blocker explanation. Rounds measure continuation usage, not percentage complete. An active goal can still be idle, and the projection does not expose whether automatic continuation is armed — open the session to use its goal controls.
+
+The attention badge on the sidebar icon counts top-level tasks that need attention, regardless of the board's filters. Reasons, in priority order:
+
+| Reason | Trigger |
+| --- | --- |
+| Approval required | A pending approval interaction. |
+| Question pending | A pending question interaction. |
+| Input required | Any other pending interaction domain; the generic label is used. |
+| Execution failed | The last agent attempt reported an error. |
+| Work blocked | The blocked column or a blocked goal. |
+| High context usage | Context usage at or above the configured warning threshold. |
+
+The **Needs attention** status filter shows the same reasons on the board, subject to your other filters.
+
+### Exporting
+
+**Export JSON** downloads `ds-kanban.json`; **Export CSV** downloads `ds-kanban.csv`. Both contain only the cards currently visible under the active filters, and only the explicit allowlist:
+
+`id`, `title`, `workspace`, `status`, `archived`, `updatedAt`, `preset`, `provider`, `model`, `steps`, `totalTokens`, `contextPercent`
+
+Optional fields are omitted when Harness does not publish them. JSON is `{ "version": 1, "exportedAt": "...", "tasks": [...] }`; CSV is RFC 4180-style with a header row. Exports never include prompts, transcripts, tool results, credentials, goal objectives, or blocker explanations.
+
+### Language and appearance
+
+The UI follows the Harness locale and ships English and Chinese dictionaries. Colors, typography, and controls resolve through Harness theme tokens, so light and dark themes stay consistent with the host. Density switches between comfortable and compact spacing, and timestamps switch between relative and absolute formats. The layout adapts down to narrow and mobile widths.
+
+## Configuration
+
+### Where preferences live
+
+Board preferences are **browser-local**. They are stored under the `localStorage` key `dsh-kanban:settings` for the Harness Web origin, so they persist across page reloads of that origin but are not shared between browsers or machines. If the Harness UI is served from a different origin (a different scheme, host, or port), the browser treats it as a separate site and starts from defaults. They are unrelated to Harness sessions, workspaces, and profile files.
+
+If the browser blocks storage (for example, a locked-down private window), the board shows **Preferences are memory-only — Host settings are unavailable.** Changes still apply for the page's lifetime but reset on reload.
+
+The Host half of the package registers a versioned `ds-kanban` settings schema, but the `0.2.x` client has no binding for Host settings; hydration from the Host is a future capability, not a current source of truth. Stored data is validated as version 1: malformed JSON, an unknown version, an invalid column value, an invalid enum, a wrong type, or an out-of-range threshold is rejected and the defaults are used instead. Rejected data is not rewritten until the next successful write.
+
+### Settings reference
+
+Most settings are edited directly in the board. Values below are exactly what the stored record accepts.
+
+| Field | Where to change it | Values | Default | Effect |
+| --- | --- | --- | --- | --- |
+| `workspace` | Workspace filter | Workspace id, or `""` | `""` | Limits the board to one workspace. |
+| `status` | Status filter, or status tiles | `""`, `attention`, `inbox`, `ready`, `running`, `waiting`, `blocked`, `idle`, `done` | `""` | Filters by column or attention. A single column value focuses that column. |
+| `presetModel` | View options → Preset or model | Preset, provider, or model string, or `""` | `""` | Matches cards by exact preset, provider, or model. |
+| `manual` | Drag and drop between Inbox and Ready | Record of session id → `inbox` \| `ready` | `{}` | Manual placement for blank sessions. Automatic state overrides it. |
+| `activeOnly` | View options → Active only | `true` / `false` | `false` | Keeps only Running, Waiting, and Blocked or failed cards. |
+| `includeArchived` | View options → Include archived | `true` / `false` | `false` | Shows archived sessions with their badge. |
+| `groupByWorkspace` | View options → Group by workspace | `true` / `false` | `false` | Renders a workspace section per group; filters apply before grouping. |
+| `sort` | View options → Sort | `recent`, `oldest`, `title`, `tokens`, `risk` | `recent` | Card order within each group. |
+| `density` | View options → Density | `compact`, `comfortable` | `comfortable` | Card and column spacing. |
+| `timeMode` | View options → Timestamps | `relative`, `absolute` | `relative` | Last-activity formatting. |
+| `contextWarningPercent` | Stored record only — no board control | Integer `1`–`100` | `80` | Warning tone, context attention, and Needs attention threshold. |
+| `version` | Stored record only | `1` | `1` | Settings format version. Unknown versions are rejected. |
+
+The search text and the 10-minute stale threshold are not persisted; the 60-card page size is a layout constant.
+
+### Editing or resetting stored preferences
+
+Open the browser's developer console on the Harness page. To change a value, merge it into the complete record and reload. Starting from the defaults keeps the record valid on a browser that has never saved preferences:
+
+```js
+const key = 'dsh-kanban:settings'
+const defaults = {
+  version: 1, manual: {}, workspace: '', status: '', presetModel: '',
+  activeOnly: false, includeArchived: false, groupByWorkspace: false,
+  sort: 'recent', density: 'comfortable', timeMode: 'relative',
+  contextWarningPercent: 80,
+}
+const settings = { ...defaults, ...JSON.parse(localStorage.getItem(key) ?? '{}') }
+settings.contextWarningPercent = 70
+localStorage.setItem(key, JSON.stringify(settings))
+location.reload()
+```
+
+A complete default record for reference:
+
+```json
+{
+  "version": 1,
+  "manual": {},
+  "workspace": "",
+  "status": "",
+  "presetModel": "",
+  "activeOnly": false,
+  "includeArchived": false,
+  "groupByWorkspace": false,
+  "sort": "recent",
+  "density": "comfortable",
+  "timeMode": "relative",
+  "contextWarningPercent": 80
+}
+```
+
+To reset every board preference, remove the key and reload:
+
+```js
+localStorage.removeItem('dsh-kanban:settings')
+location.reload()
+```
+
+Manual placements for sessions that no longer exist are harmless; they are ignored and can be removed from the record.
+
+## Development
+
+### Setup
+
+```bash
+pnpm install
+pnpm build
+pnpm typecheck
+pnpm test
+```
+
+`pnpm test` reads the built client artifact, so on a clean checkout build before testing. The test suite enforces `typecheck`, build, and test in CI as separate steps.
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `pnpm build` | Runs `tsdown`: emits the Host ESM entrances (`lib/index.js`, `lib/index.d.ts`) and the browser bundle (`lib/client.js` plus source map) wrapped for `window.__ModuleLoader__`. |
+| `pnpm typecheck` | Runs `tsc --noEmit`. |
+| `pnpm test` | Runs the Vitest suite. Node is the default environment; `.client` specs opt into jsdom. |
+| `pnpm exec vitest` | Runs Vitest in watch mode during development. |
+| `pnpm exec vitest bench --run tests/runtime.bench.ts` | Measures runtime publication with 1,000 sessions and 20 active agents; excludes React rendering and network delivery. |
+| `pnpm pack:check` | Packs the publishable tarball into `.artifacts/`. |
+| `pnpm prepare` | Runs the build automatically; this is also what git-based installs execute. |
+
+### Project layout
+
+```text
+src/
+├── index.ts              Host half: registers the versioned settings schema
+├── settings.ts           Shared settings types, defaults, decoder
+├── settings-schema.ts    Host validation schema (Schemastery)
+└── client/
+    ├── index.ts          Client entry: sidebar panel item + main page registration
+    ├── KanbanBoard.tsx   Board page, cards, columns, filters, New task dialog
+    ├── board.ts          Pure projection, filtering, sorting, statistics
+    ├── runtime.ts        Per-session lifecycle subscriptions
+    ├── local-settings.ts Browser-local settings scope
+    ├── AgentTree.tsx     Collapsed totals and expandable hierarchy
+    ├── AgentList.tsx     Subagent rows and navigation
+    ├── actions.ts        Coalesced task creation
+    ├── export.ts         JSON/CSV allowlist export
+    ├── locales.ts        English and Chinese dictionaries
+    ├── styles.ts         Theme-token stylesheet
+    ├── icons.tsx         Vendored Harness-style icons
+    └── PanelIcon.tsx     Sidebar mark plus attention badge
+tests/                    Vitest specs, jsdom component tests, runtime bench
+cordis.patch.yml          Bundle patch: inserts the Host plugin row
+```
+
+`package.json` declares `dsh.bundle.patch`, which makes the package a bundle, and `dsh.client`, which declares the Web client bundle and its injected services. `lib/` is generated and not committed.
+
+### How it works
+
+- **No second task store.** `board.ts` projects cards from the authoritative Session list, Workspace snapshot, pending-interaction status, per-session runtime faces, and optional projections (goal, model, token usage, context pressure). It never writes those facts.
+- **Two shell contributions.** The client registers one `sidebar.panellist` item (checklist icon plus attention badge) and one `main` page (the board). The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available.
+- **No routes, timers, or polling.** All mutations reuse existing authenticated Harness services: session create/open/rename/prompt/cancel, workspace archive, agent preset selection, and session refresh. The Host adds only the settings registration.
+- **Lifecycle-owned resources.** Session subscriptions, slot registrations, locale dictionaries, and the injected stylesheet are removed when the plugin scope is disposed; component subscriptions release their settings listeners.
+- **Pure, memo-friendly projection.** Runtime callbacks suppress unchanged values, immutable snapshots keep unaffected entries, and unchanged cards retain object identity so memoized cards skip unrelated updates.
+- **Single client artifact.** The browser bundle is CommonJS wrapped for the Harness module loader. Its runtime externals are `react`, `react/jsx-runtime`, and `@deepseek-ai/dsh-client-store`, and a test asserts that set so accidental externals fail CI.
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the ownership and data-flow notes and [`SECURITY.md`](SECURITY.md) for the threat summary.
+
+### Tests
+
+The suite covers projection and column precedence, filtering and sorting, statistics, settings decoding and schema registration, runtime subscription identity and disposal, task creation, export shape and locale completeness, keyboard and focus behaviour, panel badge counts, agent trees, and supervision states. The browser-bundle test reads `lib/client.js` and rejects removed or unexpected module references.
+
+### Releases
+
+Development happens on `main`. Releases are tagged `vX.Y.Z`; the `release.yml` workflow runs the checks, packs the tarball, and attaches it to the GitHub Release, and `ci.yml` runs typecheck, build, test, and a pack smoke test on pushes and pull requests. npm publishing is opt-in behind the `NPM_PUBLISH` repository variable and is not part of the default release path.
+
+When adapting to a newer Harness release, update the `@deepseek-ai/dsh-*` development dependencies to the target snapshot, re-run typecheck/build/test, exercise the board live, and release the result as a new version.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| No **DS Kanban** entry in the sidebar | Package not installed in the active profile, Host not restarted, or the bundle row failed to load. | Confirm the profile with `dsh plugin --profile <profile> why dsh-ds-kanban`, restart the profile, and check Host startup output for a failed bundle row. |
+| Sidebar entry exists but the page is blank | Stale client bundle, or a Harness client API mismatch. | Reinstall the matching release tarball, restart, and check the browser console for a module-loader error. |
+| Preferences reset after a reload or restart | Browser storage is blocked, or the Harness UI is served from a different origin/port than before. | The board shows the memory-only warning when storage is blocked. Allow `localStorage` for the Harness origin, or open the board from the same URL you used previously. |
+| **Disconnected — showing the last received task state.** | The Harness connection dropped. | The board keeps the last snapshots while the connection loop reconnects; select **Refresh tasks** after recovery. |
+| Filters, archive, cancel, copy, or refresh fail | The connection dropped or the operation was rejected. | Read the inline error banner, reconnect, and retry. |
+| Tasks seem missing | Filters, workspace selection, **Active only**, or **Include archived** hide them. | Clear filters and choose **All statuses** / **All workspaces**. |
+| A column shows fewer cards than exist | Columns page at 60 cards. | Use **Show more**; filters and statistics already cover all matching cards. |
+| A metric or action is missing | Harness does not expose that data or operation. | See [Limitations and unsupported data](#limitations-and-unsupported-data). Unsupported values are omitted, never synthesized. |
+| New task reports an error but a task appeared | Session creation succeeded and a later step failed. | Open the created session and finish setup (preset, title, or prompt) there. |
+| Agent hierarchy is one level deep | Harness `0.2.x` publishes direct child catalogs only. | Expected. Deeper rows appear only on hosts that expose nested catalogs. |
+| Client loader failure after an upgrade | Built artifact and installed version do not match. | Install the matching release tarball and restart; for source installs run `pnpm build` and `pnpm test`. |
+
 ## Security and privacy
 
-The plugin makes no external network request, starts no server, executes no browser-supplied shell command, and emits no telemetry. It reads list summaries and lightweight lifecycle/projection state including available goal objectives and blocker explanations; it does not request transcript content. Malformed or unknown-version settings are rejected without rewriting the stored section; the Client retains its last accepted snapshot. Lifecycle disposal removes Session subscriptions, slot rows, locale dictionaries, and the injected style element. See [`SECURITY.md`](SECURITY.md) for the threat and data summary.
+The plugin creates no HTTP or WebSocket endpoint, starts no server, runs no shell command supplied by the browser, and emits no telemetry. It reads list summaries and lightweight lifecycle/projection state — including goal objectives and blocker explanations when present — but does not request message content, prompts, transcripts, credentials, attachment bytes, tool-result payloads, or workspace files. Exports use a fixed summary allowlist; goal text is shown locally and excluded from exports. Archive and cancellation require explicit confirmation, and the plugin exposes no delete operation. Lifecycle disposal removes registrations, subscriptions, dictionaries, and the injected stylesheet.
 
-<a id="supported-and-unavailable-capabilities"></a>
-## Supported and unavailable capabilities
+See [`SECURITY.md`](SECURITY.md) for the full threat and data summary.
 
-Current Harness APIs expose live Session state, Workspace membership and archive state, pending interaction types, optional goal phases and round usage, model and preset projections, completed steps, token usage, context pressure, cancellation, Session navigation, and direct subagent Session counts.
+## Limitations and unsupported data
 
-The current APIs do not expose authoritative cost, task start/runtime history, durable completion timestamps for "completed today," tool-call totals, Git branch/worktree, changed-file count, or short final-result summaries in the task list projection. They also do not expose pin/unpin or unarchive actions. DS Kanban offers no cost or runtime sort order, omits unavailable summary and card metrics, and never synthesizes them. The completion statistic counts cards in Goal complete across the current filters; it is not a daily count.
+- **Harness API gaps.** The current client APIs do not expose authoritative cost, task start/runtime history, durable completion timestamps, tool-call totals, Git branch/worktree, changed-file counts, short final-result summaries, pin/unpin, or unarchive. DS Kanban therefore offers no cost or runtime sort and omits those metrics rather than synthesizing them.
+- **Completion count.** The completed statistic counts Goal complete cards under the active filters; it is not a daily completion count.
+- **Archive is one-way** in the supported client API. Archived tasks stay visible only with **Include archived**.
+- **Top-level scope.** The board projects top-level sessions. Child agent rows are excluded from filters, totals, and exports.
+- **Direct subagents only on 0.2.x.** Current Harness publishes direct child catalogs, so deeper ancestry is not shown.
+- **Fixed policy constants.** A running card becomes stale after 10 minutes without activity, and columns page at 60 cards.
+- **No polling.** The board updates from live subscriptions and the reconnect loop; it adds no timer or background refresh.
+- **Model label.** A card shows the *next* model selection, which is not necessarily the model that served the previous request.
+- **Goal semantics.** An active goal does not prove automatic continuation is armed, and Goal complete is not editorial acceptance.
+- **Preferences** are browser-local and not synced with the Harness profile or across machines.
+- **No approval authority.** Attention actions navigate; approvals and answers remain with the owning Harness interaction.
+- **Limited task controls.** There is no delete, retry, or re-run control; archiving is the only way to retire a task.
 
-<a id="build-from-source"></a>
-## Build from source
+## Model experience
 
-```text
+None. DS Kanban is an operator-facing client projection. It adds no model-visible tools, prompt content, or request inputs.
+
+## Contributing
+
+Issues and pull requests are welcome at [github.com/Stijnus/dsh-ds-kanban](https://github.com/Stijnus/dsh-ds-kanban). Before opening a pull request:
+
+```bash
 pnpm install
 pnpm typecheck
 pnpm build
 pnpm test
 ```
 
-Run `pnpm exec vitest bench --run tests/runtime.bench.ts` to measure runtime publication with 1,000 sessions and 20 active agents. This benchmark excludes React rendering and network delivery. Behavior tests also assert per-session snapshot reads and stable identities, without timing thresholds.
+Keep changes compatible with the Harness Web `0.2.x` client surface, include tests for behaviour changes, and describe the Harness version you verified against. Report defects with the Harness version, plugin version, browser, reproduction steps, and any console output.
 
-The test command reads the built Client artifact, so build it before testing after a clean checkout. The browser compatibility check rejects the removed `@deepseek-ai/dsh-client-runtime` import and any unexpected external `require()` call. Development happens on the `main` branch; releases are tagged `vX.Y.Z` and shipped by the `ci.yml` and `release.yml` workflows.
+## License
 
-<a id="troubleshooting"></a>
-## Troubleshooting
-
-- **No sidebar entry:** rebuild, repeat the profile `add` command, and restart the profile's Host. Inspect Host startup output for a failed bundle row.
-- **Preferences show memory only:** the Host profile does not expose the settings namespace to this Client connection. Board operation continues, but preference writes are not durable.
-- **Disconnected indicator:** the board preserves the last received snapshots while the existing Harness connection loop reconnects. Use Refresh after connection recovery if the list remains stale.
-- **A metric or action is missing:** see [Supported and unavailable capabilities](#supported-and-unavailable-capabilities). Unsupported capabilities stay absent by design.
-- **Client loader failure:** run `pnpm build` and `pnpm test`; the bundle test lists the supported external modules.
-
-<a id="model-experience"></a>
-## Model Experience
-
-None. DS Kanban is an operator-facing Client projection and does not add model-visible tools, prompt content, or request inputs.
-
-<a id="known-limitations-and-deferred-work"></a>
-## Known Limitations and Deferred Work
-
-The board projects top-level tasks. Each displayed task automatically observes its reachable subagent catalogs and shows a total descendant count and running count while collapsed. Loading, failed, and diagnostic catalogs mark totals as partial. Show agents expands the hierarchy; Running agents and Waiting agents retain matching descendants with their ancestor paths. Rows show One-shot or Continuable mode and open the correct subagent session. Catalog interest is released when the card leaves the board. Catalog activity distinguishes Running from Inactive, while available pending interactions show Waiting for you. Inactive does not imply successful completion. Top-level filters and summary totals do not include child rows. Child model, preset, usage, and goal details appear only when available in the Harness session summary; the board does not open transcripts to retrieve missing details. Model selection is labeled Next model, not the model of an ongoing or past request. Each column initially renders 60 cards and reveals further cards in 60-card pages, while filters and statistics continue to cover the complete authoritative set. Sorting is by recent activity, oldest activity, title, token usage, or context risk; Context risk puts the task closest to exhausting its context window first. A Running card that reports no activity for ten minutes is flagged as stale, a fixed threshold rather than a stored preference. Archive is one-way in the current supported Client API. The sidebar attention badge requires lightweight cached Session faces even while the full overlay is closed; it does not open transcript windows or poll the Host.
-
-### Dev Note
-
-<details>
-<summary>Working context for maintainers — click to expand</summary>
-
-The bundle targets the `0.1.2-alpha.1` Client service vocabulary and deliberately has no compatibility path for the removed `dsh-client-runtime` package. Standalone devDependencies pin the `@deepseek-ai/dsh-*` snapshot the code is proven against (`0.1.2-alpha.3`); peerDependencies stay `>=0.1.2-alpha.1`. The goal package is a type-only development dependency; the bundle does not mount it or require a new browser external. Goal presentation is validated against the published `0.1.2-alpha.3` projection. To pick up a newer alpha, bump the devDependencies to the newest published `0.1.2-alpha.x`, re-run the suite, and release the result as a new version.
-
-</details>
-
-Only the task-count tiles filter by status; token, context, and workspace totals are informational. Failed refreshes, filter writes, and manual moves report errors in the board banner. Manual moves accept only known blank Inbox/Ready cards.
-
-The board keeps search, workspace, and status visible; View options contains the remaining filters and display preferences. Selecting a status focuses its column. Agent hierarchies scroll within the task card, with model and usage details behind a per-agent disclosure. Unsupported cost totals are omitted. A memory-only preference store is reported next to the board title.
+[MIT](LICENSE) © 2026 Stijnus

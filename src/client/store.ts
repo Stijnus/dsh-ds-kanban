@@ -1,25 +1,20 @@
-/** Shared board visibility and modal state. */
+/** Root-scoped dialog and error state for the board page. */
 import { defineStore } from '@deepseek-ai/dsh-client-store'
 
 export interface KanbanViewState {
-  open: boolean
   newTaskOpen: boolean
   error: string | undefined
 }
 
-/** Build one root-scoped view store shared by the sidebar action and board overlay. */
+/** Build one root-scoped view store shared by the board page and its panel icon. */
 export function createKanbanViewStore() {
   return defineStore({
     init: (): KanbanViewState => ({
-      open: false, newTaskOpen: false, error: undefined,
+      newTaskOpen: false, error: undefined,
     }),
     actions: {
-      open: draft => {
-        draft.open = true
-        draft.error = undefined
-      },
+      /** Clear the dialog and error state when navigating to a session. */
       close: draft => {
-        draft.open = false
         draft.newTaskOpen = false
         draft.error = undefined
       },

@@ -13,7 +13,6 @@ export const styles = String.raw`
 .dsk-topbar-lead{display:flex;flex:none;align-items:center;gap:14px;min-width:0}
 .dsk-topbar-title{min-width:0}
 .dsk-topbar h1{margin:0;font-size:20px;letter-spacing:-.5px;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsk-back{display:inline-flex;flex:none;font-weight:600}
 .dsk-topbar nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
 .dsk-topbar button{display:inline-flex;min-height:34px;align-items:center;gap:6px;padding:6px 10px}
 .dsk-disconnected,.dsk-persistence{display:block;margin-top:3px;color:var(--dsw-alias-state-warn-label);font-size:12px}

@@ -36,7 +36,7 @@ DS Kanban 把 DeepSeek Harness 会话变成一块实时操作看板。它是一�
 
 | 要求 | 说明 |
 | --- | --- |
-| DeepSeek Harness | Harness Web **0.2.x**。客户端集成使用 0.2.x 的侧边栏面板与主页面 slot，并已在 `0.2.2-rc.5` 上验证。不支持较旧的 `0.1.x` 客户端。 |
+| DeepSeek Harness | Harness Web **`>=0.2.2-rc.5 <0.3.0`**。客户端集成使用 0.2.2 的侧边栏面板、主页面和 `uiWorkspace` 导航接口，并针对已发布的 `0.2.2-rc.5` Client 接口进行构建与测试。不支持较旧的 `0.1.x` 客户端以及 `0.2.2-rc.5` 之前的 `0.2.x` 客户端。 |
 | Profile | 一个启动 Web 客户端（`@deepseek-ai/dsh-web-app`）的 profile，例如 `dsh web` 使用的 `web` profile，或你的桌面 profile。 |
 | 浏览器 | 支持 `localStorage` 和现代 CSS 的当前浏览器引擎。看板运行在 Harness Web UI 内，并继承其主题。 |
 | 构建工具链 | 仅从源码构建时需要：Node `^22.19.0 || >=24.0.0` 和 pnpm 11。 |
@@ -47,37 +47,43 @@ DS Kanban 把 DeepSeek Harness 会话变成一块实时操作看板。它是一�
 
 把包安装到你实际启动的 profile 中。下文的 `<profile>` 就是该 profile 名：`dsh web` 使用 `web`，桌面应用使用 `desktop`。安装会改变 profile 组合和 Client bundle 发现，因此之后必须**重启该 profile 的 Host**。
 
-### 方式一 —— 发布 tarball（推荐）
+### 方式一 —— npm（推荐）
+
+```bash
+dsh plugin --profile <profile> add dsh-ds-kanban@0.3.5
+```
+
+npm 版本由 GitHub Actions 从对应 tag 构建，并通过 npm trusted publishing 发布，附带 SLSA provenance 证明。
+
+### 方式二 —— 发布 tarball
 
 从 [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases) 下载 `dsh-ds-kanban-<version>.tgz`，然后从本地安装：
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.3.3.tgz
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.3.5.tgz
 ```
 
 也可以直接把发布 URL 交给 pnpm：
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.3.3/dsh-ds-kanban-0.3.3.tgz
+dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.3.5/dsh-ds-kanban-0.3.5.tgz
 ```
 
 tarball 已包含构建好的 Host 与 Client bundle，因此不需要构建许可。
 
-### 方式二 —— 固定 git 引用
+### 方式三 —— 固定 git 引用
 
 ```bash
-dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.3.3
+dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.3.5
 ```
 
 git 安装拉取的是源码，因此 pnpm 会运行包的 `prepare` 构建。pnpm 11+ 会先阻止该构建，直到显式允许：把 pnpm 打印的包键原样复制进 profile 的 `pnpm-workspace.yaml` 的 `allowBuilds` 映射（pnpm 10 使用 `onlyBuiltDependencies` 列表），然后重新执行 `add` 命令。固定 commit 或 tag，避免后续推送静默改变所运行的内容；并把这个允许视为在你的机器上执行该包构建的许可。
 
-### 方式三 —— Plugins 界面（本地包）
+### 方式四 —— Plugins 界面（本地包）
 
 解压发布 tarball，然后在 Harness 中使用 **Plugins → Add plugin** 选择解压后的包目录。该方式链接本地副本，而不是下载 registry 包；修改后需要重新构建并重新链接。
 
-### 关于 npm
-
-该包当前未发布到 npm，因此 `dsh plugin --profile <profile> add dsh-ds-kanban` 会报“not found”。请使用发布 tarball 或固定 git 引用。如果之后恢复了 npm 发布，它同样是有效的安装渠道。
+所有渠道安装的是同一个 bundle；选择与你 profile 的插件分发方式相符的渠道即可。
 
 ### 验证安装
 
@@ -92,10 +98,10 @@ git 安装拉取的是源码，因此 pnpm 会运行包的 `prepare` 构建。pn
 用新版本重复安装，然后重启：
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.0.tgz
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.0
 ```
 
-profile 会精确固定 tarball、URL 或 git 引用，因此添加更新的规格会替换旧版本。
+profile 会精确固定 npm 版本、tarball、URL 或 git 引用，因此添加更新的规格会替换旧版本。
 
 ### 卸载
 
@@ -238,7 +244,7 @@ Harness 未提供时省略可选字段。JSON 为 `{ "version": 1, "exportedAt":
 
 如果浏览器阻止存储（例如受限的隐私窗口），看板会显示 **偏好仅保存在内存中——Host 设置不可用。** 更改在页面生命周期内仍然生效，但刷新后重置。
 
-插件的 Host 部分会注册版本化的 `ds-kanban` 设置 schema，但 `0.2.x` Client 没有绑定 Host 设置的通道；从 Host 读取偏好属于未来能力，不是当前的数据来源。已存数据按版本 1 校验：格式错误的 JSON、未知版本、非法列值、非法枚举、错误类型或超出范围的阈值都会被拒绝并改用默认值。被拒绝的数据在下一次成功写入前不会被重写。
+插件的 Host 部分会在 Host 设置 provider 暴露 alpha 的原子 `register` 接口时尝试注册版本化的 `ds-kanban` 设置 schema。DSH 0.2.x 已用 SettingsForms 取代该 provider，不再提供这个接口，因此这里会跳过注册。`0.2.x` Client 同样没有绑定 Host 设置的通道；从 Host 读取偏好属于未来能力，不是当前的数据来源。已存数据按版本 1 校验：格式错误的 JSON、未知版本、非法列值、非法枚举、错误类型或超出范围的阈值都会被拒绝并改用默认值。被拒绝的数据在下一次成功写入前不会被重写。
 
 ### 设置参考
 
@@ -363,7 +369,8 @@ cordis.patch.yml          Bundle patch：插入 Host 插件行
 
 - **没有第二份任务存储。** `board.ts` 从权威 Session 列表、Workspace 快照、待处理交互状态、每会话运行状态 face，以及可选投影（目标、模型、Token 用量、上下文压力）生成卡片；它从不写入这些事实。
 - **两个外壳贡献项。** Client 注册一个 `sidebar.panellist` 项（清单图标加待处理徽标）和一个 `main` 页面（看板）。页面渲染在外壳的 slot 位置而不是覆盖外壳，因此侧边栏和外壳导航仍然可用。
-- **没有路由、定时器或轮询。** 所有变更复用现有已认证 Harness 服务：会话 create/open/rename/prompt/cancel、工作区归档、Agent 预设选择和会话刷新。Host 只增加设置注册。
+- **没有路由、定时器或轮询。** 所有变更复用现有已认证 Harness 服务：会话 create/retain/rename/prompt/cancel、`uiWorkspace` 导航、工作区归档、Agent 预设选择和会话刷新。Host 只增加尽力而为的设置注册。
+- **Harness 0.2.2 接口。** 会话选择通过 `uiWorkspace`；新建会话在创建流程配置期间被 retain；Agent catalog 来自投影值；队列长度来自待处理提交；上下文与步骤指标回退到每会话投影快照。旧版 Host 仍使用其父级寻址 catalog 映射以及 retain/队列字段。
 - **生命周期拥有的资源。** 插件作用域销毁时，会移除会话订阅、slot 注册、语言词典和注入的样式表；组件订阅会释放其设置监听器。
 - **纯投影、便于 memo。** 运行状态回调抑制未变化的值，不可变快照保留未受影响的条目，未变化卡片保留对象身份，使 memo 卡片跳过无关更新。
 - **单一 Client 产物。** 浏览器 bundle 是供 Harness module loader 使用的 CommonJS 包装。运行时外部依赖为 `react`、`react/jsx-runtime` 和 `@deepseek-ai/dsh-client-store`，并有测试断言该集合，使意外外部依赖在 CI 中失败。
@@ -376,7 +383,7 @@ cordis.patch.yml          Bundle patch：插入 Host 插件行
 
 ### 发布
 
-开发在 `main` 分支进行。发布以 `vX.Y.Z` tag 标记；`release.yml` 运行检查、打包 tarball 并附加到 GitHub Release，`ci.yml` 在推送和 Pull Request 上运行 typecheck、build、test 和打包冒烟测试。npm 发布由 `NPM_PUBLISH` 仓库变量选择性启用，不属于默认发布路径。
+开发在 `main` 分支进行。发布以 `vX.Y.Z` tag 标记；`release.yml` 运行检查、打包 tarball、附加到 GitHub Release，并通过 trusted publishing 将同一版本发布到 npm，附带 SLSA provenance 证明。这要求保留 `NPM_PUBLISH` 仓库变量以及 `release.yml` 的 npm trusted publisher 配置。`ci.yml` 在推送和 Pull Request 上运行 typecheck、build、test 和打包冒烟测试。
 
 适配更新的 Harness 版本时，把 `@deepseek-ai/dsh-*` 开发依赖更新到目标快照，重新运行 typecheck/build/test，实机验证看板，并把结果作为新版本发布。
 

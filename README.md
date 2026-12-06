@@ -36,7 +36,7 @@ DS Kanban turns your DeepSeek Harness sessions into a live operations board. It 
 
 | Requirement | Details |
 | --- | --- |
-| DeepSeek Harness | Harness Web **0.2.x**. The client integration uses the 0.2.x sidebar panel and main page slots; it is verified against `0.2.2-rc.5`. Older `0.1.x` clients are not supported. |
+| DeepSeek Harness | Harness Web **`>=0.2.2-rc.5 <0.3.0`**. The client integration uses the 0.2.2 sidebar panel, main page, and `uiWorkspace` navigation surfaces; it is built and tested against the published `0.2.2-rc.5` client contracts. Older `0.1.x` and `0.2.x` clients before `0.2.2-rc.5` are not supported. |
 | Profile | A profile that boots the Web client (`@deepseek-ai/dsh-web-app`) — for example the `web` profile used by `dsh web`, or your desktop profile. |
 | Browser | Any current browser engine with `localStorage` and modern CSS. The board runs inside the Harness Web UI and inherits its theme. |
 | Build toolchain | Only needed to build from source: Node `^22.19.0 || >=24.0.0` and pnpm 11. |
@@ -47,37 +47,43 @@ DS Kanban turns your DeepSeek Harness sessions into a live operations board. It 
 
 Install the package into the profile you actually boot. `<profile>` below is that profile name — `web` for `dsh web`, or `desktop` for the desktop app. Installation changes profile composition and client bundle discovery, so **restart the profile's Host afterwards**.
 
-### Option 1 — Release tarball (recommended)
+### Option 1 — npm (recommended)
+
+```bash
+dsh plugin --profile <profile> add dsh-ds-kanban@0.3.5
+```
+
+npm releases are built by GitHub Actions from the tagged commit and published through npm trusted publishing with a SLSA provenance attestation.
+
+### Option 2 — Release tarball
 
 Download `dsh-ds-kanban-<version>.tgz` from [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases), then install it from disk:
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.3.3.tgz
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.3.5.tgz
 ```
 
 You can also hand pnpm the release URL directly:
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.3.3/dsh-ds-kanban-0.3.3.tgz
+dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.3.5/dsh-ds-kanban-0.3.5.tgz
 ```
 
 The tarball ships the built Host and client bundles, so no build permission is required.
 
-### Option 2 — Pinned git reference
+### Option 3 — Pinned git reference
 
 ```bash
-dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.3.3
+dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.3.5
 ```
 
 A git install fetches sources, so pnpm runs the package's `prepare` build. pnpm 11+ blocks that build until it is allowed: copy the package key pnpm prints into the profile's `pnpm-workspace.yaml` under `allowBuilds` (pnpm 10 used the `onlyBuiltDependencies` list), then run the `add` command again. Pin a commit or tag so a later push cannot silently change what runs — and treat the allowance as permission to execute this package's build on your machine.
 
-### Option 3 — Plugins UI (local package)
+### Option 4 — Plugins UI (local package)
 
 Extract the release tarball, then use **Plugins → Add plugin** in Harness and select the extracted package directory. This links the local copy rather than downloading a registry package; rebuild and relink after changing it.
 
-### About npm
-
-The package is not currently published on npm, so `dsh plugin --profile <profile> add dsh-ds-kanban` fails with "not found". Use a release tarball or a pinned git reference. If an npm release becomes available later, it is an equally valid channel.
+All channels install the same bundle; choose whichever matches how you distribute plugins in your profile.
 
 ### Verify the install
 
@@ -92,10 +98,10 @@ If the entry does not appear, check the Host startup output for a failed `dsh-ds
 Repeat the install with the newer version, then restart:
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.0.tgz
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.0
 ```
 
-The profile pins the exact tarball, URL, or git reference, so adding a newer spec replaces the old one.
+The profile pins the exact npm version, tarball, URL, or git reference, so adding a newer spec replaces the old one.
 
 ### Uninstall
 
@@ -238,7 +244,7 @@ Board preferences are **browser-local**. They are stored under the `localStorage
 
 If the browser blocks storage (for example, a locked-down private window), the board shows **Preferences are memory-only — Host settings are unavailable.** Changes still apply for the page's lifetime but reset on reload.
 
-The Host half of the package registers a versioned `ds-kanban` settings schema, but the `0.2.x` client has no binding for Host settings; hydration from the Host is a future capability, not a current source of truth. Stored data is validated as version 1: malformed JSON, an unknown version, an invalid column value, an invalid enum, a wrong type, or an out-of-range threshold is rejected and the defaults are used instead. Rejected data is not rewritten until the next successful write.
+The Host half attempts to register a versioned `ds-kanban` settings schema when the Host settings provider exposes the alpha atomic `register` surface. DSH 0.2.x replaced that provider with SettingsForms and no longer offers the verb, so registration is best-effort and skipped there. The `0.2.x` client also has no binding for Host settings; hydration is a future capability, not a current source of truth. Stored data is validated as version 1: malformed JSON, an unknown version, an invalid column value, an invalid enum, a wrong type, or an out-of-range threshold is rejected and the defaults are used instead. Rejected data is not rewritten until the next successful write.
 
 ### Settings reference
 
@@ -363,7 +369,8 @@ cordis.patch.yml          Bundle patch: inserts the Host plugin row
 
 - **No second task store.** `board.ts` projects cards from the authoritative Session list, Workspace snapshot, pending-interaction status, per-session runtime faces, and optional projections (goal, model, token usage, context pressure). It never writes those facts.
 - **Two shell contributions.** The client registers one `sidebar.panellist` item (checklist icon plus attention badge) and one `main` page (the board). The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available.
-- **No routes, timers, or polling.** All mutations reuse existing authenticated Harness services: session create/open/rename/prompt/cancel, workspace archive, agent preset selection, and session refresh. The Host adds only the settings registration.
+- **No routes, timers, or polling.** All mutations reuse existing authenticated Harness services: session create/retain/rename/prompt/cancel, `uiWorkspace` navigation, workspace archive, agent-preset selection, and session refresh. The Host adds only a best-effort settings registration.
+- **Harness 0.2.2 surfaces.** Session selection goes through `uiWorkspace`, a newly created Session is retained while the create flow configures it, agent catalogs come from projection values, queue length comes from pending submissions, and context/step metrics fall back to per-Session projection snapshots. Legacy host generations still use their parent-addressed catalog map and retain/queue fields.
 - **Lifecycle-owned resources.** Session subscriptions, slot registrations, locale dictionaries, and the injected stylesheet are removed when the plugin scope is disposed; component subscriptions release their settings listeners.
 - **Pure, memo-friendly projection.** Runtime callbacks suppress unchanged values, immutable snapshots keep unaffected entries, and unchanged cards retain object identity so memoized cards skip unrelated updates.
 - **Single client artifact.** The browser bundle is CommonJS wrapped for the Harness module loader. Its runtime externals are `react`, `react/jsx-runtime`, and `@deepseek-ai/dsh-client-store`, and a test asserts that set so accidental externals fail CI.
@@ -376,7 +383,7 @@ The suite covers projection and column precedence, filtering and sorting, statis
 
 ### Releases
 
-Development happens on `main`. Releases are tagged `vX.Y.Z`; the `release.yml` workflow runs the checks, packs the tarball, and attaches it to the GitHub Release, and `ci.yml` runs typecheck, build, test, and a pack smoke test on pushes and pull requests. npm publishing is opt-in behind the `NPM_PUBLISH` repository variable and is not part of the default release path.
+Development happens on `main`. Releases are tagged `vX.Y.Z`; the `release.yml` workflow runs the checks, packs the tarball, attaches it to the GitHub Release, and publishes the same version to npm through trusted publishing with a SLSA provenance attestation. This requires the `NPM_PUBLISH` repository variable and the npm trusted-publisher configuration for `release.yml` to stay in place. The `ci.yml` workflow runs typecheck, build, test, and a pack smoke test on pushes and pull requests.
 
 When adapting to a newer Harness release, update the `@deepseek-ai/dsh-*` development dependencies to the target snapshot, re-run typecheck/build/test, exercise the board live, and release the result as a new version.
 

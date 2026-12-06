@@ -54,12 +54,9 @@ jobs:
             --title "dsh-ds-kanban v$TAG" \
             --notes "See the changelog diff between tags for changes in this release."
 
-  # Publishing is opt-in, because this package currently has no working npm
-  # credential: the NPM token is expired (an unauthenticated PUT answers 404)
-  # and no trusted publisher is registered for this repository (OIDC publish
-  # answers ENEEDAUTH). Set the repository variable NPM_PUBLISH=true once a
-  # trusted publisher exists (preferred) or a fresh NPM secret is stored; until
-  # then the job is skipped so a release is not failed by an absent credential.
+  # Publishing is opt-in through NPM_PUBLISH and uses npm trusted publishing:
+  # the repository/workflow pair is registered on npm and the job exchanges the
+  # GitHub OIDC token for a short-lived npm credential with provenance.
   npm-publish:
     needs: checks
     if: ${{ vars.NPM_PUBLISH == 'true' }}
@@ -106,8 +103,16 @@ jobs:
         run: |
           name="$(node -p "require('./package.json').name")"
           version="$(node -p "require('./package.json').version")"
-          published="$(npm view "${name}@${version}" version 2>/dev/null || true)"
-          if [ "$published" != "$version" ]; then
-            echo "::error::${name}@${version} is not on npm after publish"
-            exit 1
-          fi
+          # npm processing is asynchronous: a packed version can take a minute
+          # or two before the read API serves it.
+          for attempt in $(seq 1 36); do
+            published="$(npm view "${name}@${version}" version 2>/dev/null || true)"
+            if [ "$published" = "$version" ]; then
+              echo "Verified ${name}@${version} on npm"
+              exit 0
+            fi
+            echo "Waiting for ${name}@${version} (attempt ${attempt}/36)"
+            sleep 5
+          done
+          echo "::error::${name}@${version} is not on npm after publish"
+          exit 1

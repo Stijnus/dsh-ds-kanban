@@ -1,6 +1,6 @@
 {
   "name": "dsh-ds-kanban",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Live Kanban operations board for DeepSeek Harness Web",
   "type": "module",
   "main": "lib/index.js",
@@ -20,7 +20,8 @@
     "README.md",
     "README.zh.md",
     "ARCHITECTURE.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "CHANGELOG.md"
   ],
   "dsh": {
     "bundle": {
@@ -57,7 +58,7 @@
   "packageManager": "pnpm@11.7.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Stijnus/dsh-ds-kanban.git"
+    "url": "git+https://github.com/Stijnus/dsh-ds-kanban.git"
   },
   "bugs": {
     "url": "https://github.com/Stijnus/dsh-ds-kanban/issues"

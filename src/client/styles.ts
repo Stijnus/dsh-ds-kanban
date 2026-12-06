@@ -4,11 +4,12 @@ export const styles = String.raw`
 .dsk-root *{box-sizing:border-box}
 .dsk-root button,.dsk-root input,.dsk-root select,.dsk-root textarea{font:inherit;color:inherit;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);cursor:pointer}
 .dsk-root button:hover{background:var(--dsw-alias-button-tool-bar-hover)}
-.dsk-root button:focus-visible,.dsk-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsk-root button:focus-visible,.dsk-root input:focus-visible,.dsk-root select:focus-visible,.dsk-root textarea:focus-visible,.dsk-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dsk-root button:disabled{cursor:not-allowed;opacity:.55}
 .dsk-panel-mark{position:relative;display:inline-flex;align-items:center;justify-content:center}
 .dsk-panel-badge{position:absolute;top:-7px;right:-9px;box-sizing:border-box;min-width:14px;height:14px;border-radius:7px;padding:0 3px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted);font-size:9px;font-weight:600;line-height:14px;font-variant-numeric:tabular-nums;text-align:center}
 .dsk-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+[data-platform='darwin'] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}
 .dsk-topbar-lead{display:flex;flex:none;align-items:center;gap:14px;min-width:0}
 .dsk-topbar-title{min-width:0}
 .dsk-topbar h1{margin:0;font-size:20px;letter-spacing:-.5px;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

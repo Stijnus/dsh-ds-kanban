@@ -8,6 +8,18 @@ describe('accessible and responsive styles', () => {
     expect(styles).toMatch(/focus-visible/u)
     expect(styles).toMatch(/prefers-reduced-motion/u)
   })
+
+  it('gives text fields the same visible focus ring as buttons', () => {
+    for (const selector of ['input', 'select', 'textarea']) {
+      expect(styles).toContain(`.dsk-root ${selector}:focus-visible`)
+    }
+  })
+
+  it('reserves the macOS frame top clearance on the board header', () => {
+    expect(styles).toContain(
+      "[data-platform='darwin'] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}",
+    )
+  })
 })
 
 describe('status and progress colors', () => {

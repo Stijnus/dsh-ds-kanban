@@ -1,5 +1,4 @@
 /** Browser half of DS Kanban: shell contributions over existing Client services. */
-import { createElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -16,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { TaskCreator, fetchPresets } from './actions.ts'
 import type { KanbanInjected, PresetOption } from './contracts.ts'
 import { KanbanBoard } from './KanbanBoard.tsx'
-import { IconChecklistOutline14 } from './icons.tsx'
+import { PanelIcon } from './PanelIcon.tsx'
 import { en, zh, type KanbanKey } from './locales.ts'
 import { createRuntimeSource } from './runtime.ts'
 import { createKanbanViewStore } from './store.ts'
@@ -29,11 +28,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /** DS Kanban board and action copy. */
     dsKanban: KanbanKey
   }
-}
-
-/** Panel-list row mark: the board's checklist glyph. */
-function KanbanPanelIcon(props: { readonly size?: number; readonly active?: boolean }) {
-  return createElement(IconChecklistOutline14, { size: props.size ?? 18 })
 }
 
 /** Services the browser plugin consumes. */
@@ -141,5 +135,7 @@ export function apply(ctx: Context): void {
     order: 25,
     label: () => t('title'),
     locale: 'dsKanban',
-  }, KanbanPanelIcon))
+    // The badge projects the live attention count while the board is closed.
+    inject: () => ({ hooks: { runtime, kanbanSettings: settings } }),
+  }, PanelIcon))
 }

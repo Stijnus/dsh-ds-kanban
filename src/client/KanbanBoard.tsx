@@ -1,11 +1,10 @@
 /** Full-size live operations board rendered inside the existing Harness shell. */
 import {
-  memo, useCallback, useEffect, useMemo, useRef, useState,
+  memo, useEffect, useMemo, useRef, useState,
   type DragEvent, type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
-import { createPortal } from 'react-dom'
 import {
-  IconArchiveOutline20, IconChevronLeftOutline14, IconCopyOutline16, IconPlusOutline16,
+  IconArchiveOutline20, IconCopyOutline16, IconPlusOutline16,
   IconRefreshOutline16, IconStopFill16,
 } from './icons.tsx'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -265,7 +264,6 @@ function NewTaskModal({ props, workspaces }: {
         prompt,
       })
       props.actions.setNewTaskOpen(false)
-      props.actions.close()
     } catch (cause) {
       setError(errorText(cause))
     } finally {
@@ -295,7 +293,6 @@ function NewTaskModal({ props, workspaces }: {
 }
 
 export function KanbanBoard(props: KanbanBoardProps) {
-  const open = props.useStore(state => state.open)
   const newTaskOpen = props.useStore(state => state.newTaskOpen)
   const error = props.useStore(state => state.error)
   const settingsSnapshot = props.useKanbanSettings(snapshot => snapshot)
@@ -320,37 +317,15 @@ export function KanbanBoard(props: KanbanBoardProps) {
   const presetModels = useMemo(() => [...new Set(allCards.flatMap(card =>
     [card.preset, card.provider, card.model].filter((value): value is string => value !== undefined),
   ))].sort(), [allCards])
-  const backRef = useRef<HTMLButtonElement>(null)
-
-  // The overlay covers its opener, so opening must move focus into the board
-  // (the back control); otherwise focus stays on the hidden sidebar button and
-  // keyboard input reaches nothing visible.
-  useEffect(() => { if (open) backRef.current?.focus() }, [open])
-
-  // Closing through the back control or Escape hands focus back to the opener.
-  const returnToSidebar = useCallback((): void => {
-    document.querySelector<HTMLButtonElement>('.dsk-sidebar-action')?.focus()
-  }, [])
-  const closeAndReturn = useCallback((): void => {
-    returnToSidebar()
-    props.actions.close()
-  }, [props.actions, returnToSidebar])
-
-  // Escape must work while focus is anywhere: the Settings panel precedent
-  // mounts a document-level listener for the overlay's lifetime, not a handler
-  // on the board element that only fires for focus already inside it.
+  // The board is a panel page, so it is always mounted while its panel is
+  // selected; Escape only dismisses the new-task dialog.
   useEffect(() => {
-    if (!open) return
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      if (newTaskOpen) props.actions.setNewTaskOpen(false)
-      else closeAndReturn()
+      if (event.key === 'Escape' && newTaskOpen) props.actions.setNewTaskOpen(false)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => { document.removeEventListener('keydown', onKeyDown) }
-  }, [open, newTaskOpen, props.actions, closeAndReturn])
-
-  if (!open) return null
+  }, [newTaskOpen, props.actions])
 
   const reportFailure = (cause: unknown): void => {
     props.actions.setError(errorText(cause))
@@ -375,14 +350,10 @@ export function KanbanBoard(props: KanbanBoardProps) {
   // shell's icons over its toolbar. The Settings panel precedent renders
   // full-viewport surfaces at the top stacking level; the portal does the same
   // for the board without touching the shell.
-  return createPortal(
+  return (
     <div className="dsk-root" data-density={settings.density} onKeyDown={onKeyDown}>
       <header className="dsk-topbar">
         <div className="dsk-topbar-lead">
-          <button ref={backRef} type="button" className="dsk-back" onClick={closeAndReturn}>
-            <IconChevronLeftOutline14 size={14} />
-            <span>{props.t('back')}</span>
-          </button>
           <div className="dsk-topbar-title">
             <h1>{props.t('title')}</h1>
             {connection === undefined && <span className="dsk-disconnected">{props.t('disconnected')}</span>}
@@ -438,7 +409,6 @@ export function KanbanBoard(props: KanbanBoardProps) {
               : renderBoard(cards)}
       </main>
       {newTaskOpen && <NewTaskModal props={props} workspaces={workspaces} />}
-    </div>,
-    document.body,
+    </div>
   )
 }

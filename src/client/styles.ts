@@ -1,11 +1,10 @@
 /** Plugin-owned stylesheet; every color resolves through Harness theme tokens. */
 export const styles = String.raw`
-.dsk-root{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);font-size:14px}
+.dsk-root{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);font-size:14px}
 .dsk-root *{box-sizing:border-box}
-.dsk-root button,.dsk-root input,.dsk-root select,.dsk-root textarea,.dsk-sidebar-action{font:inherit;color:inherit}
-.dsk-root button,.dsk-sidebar-action{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);cursor:pointer}
-.dsk-root button:hover,.dsk-sidebar-action:hover{background:var(--dsw-alias-button-tool-bar-hover)}
-.dsk-root button:focus-visible,.dsk-root input:focus-visible,.dsk-root select:focus-visible,.dsk-root textarea:focus-visible,.dsk-sidebar-action:focus-visible,.dsk-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsk-root button,.dsk-root input,.dsk-root select,.dsk-root textarea,.dsk-root button{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);cursor:pointer}
+.dsk-root button:hover{background:var(--dsw-alias-button-tool-bar-hover)}
+.dsk-root button:focus-visible,.dsk-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dsk-root button:disabled{cursor:not-allowed;opacity:.55}
 .dsk-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 .dsk-topbar-lead{display:flex;flex:none;align-items:center;gap:14px;min-width:0}
@@ -64,14 +63,6 @@ export const styles = String.raw`
 .dsk-modal-backdrop{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:var(--dsw-alias-bg-mask-2)}
 .dsk-modal{display:flex;width:min(520px,100%);max-height:calc(100vh - 48px);flex-direction:column;gap:13px;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;padding:20px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 48px var(--dsw-alias-bg-mask-3)}
 .dsk-modal h2,.dsk-modal p{margin:0}.dsk-modal h2{font-size:18px}.dsk-modal p{color:var(--dsw-alias-label-secondary);line-height:20px}.dsk-modal label{display:flex;flex-direction:column;gap:5px;color:var(--dsw-alias-label-secondary);font-size:12px}.dsk-modal textarea{min-height:120px;resize:vertical}.dsk-modal footer{display:flex;justify-content:flex-end;gap:8px;margin-top:3px}.dsk-modal footer button{min-height:34px;padding:6px 12px}.dsk-error{color:var(--dsw-alias-state-error-primary)!important}
-.dsk-sidebar-action{position:relative;display:flex;flex:none;align-items:center;gap:8px;width:calc(100% + 4px);min-height:40px;margin:4px -2px 8px;padding:0 12px 0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-button-tool-bar-fill);color:var(--dsw-alias-label-primary);font-weight:500}
-.dsk-sidebar-action:hover{background:var(--dsw-alias-button-tool-bar-hover);border-color:var(--dsw-alias-border-l3)}
-.dsk-sidebar-action[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover)}
-.dsk-sidebar-action[data-rail]{width:36px;height:36px;min-height:36px;margin:8px 0 10px;justify-content:center;gap:0;padding:0;border-color:transparent;border-radius:50%;background:transparent;font-weight:400}
-.dsk-sidebar-action[data-rail]:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:transparent}
-.dsk-sidebar-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsk-sidebar-badge{margin-left:auto;min-width:18px;border-radius:9px;padding:1px 5px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted);font-size:10px;line-height:14px;text-align:center}
-.dsk-sidebar-action[data-rail] .dsk-sidebar-badge{position:absolute;top:-4px;right:-4px;margin:0}
 .dsk-root .dsk-primary{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);border-color:var(--dsw-alias-brand-primary);font-weight:600}
 .dsk-stats .dsk-stat:not(button){border-color:transparent;background:transparent;min-width:94px;flex:.8}
 .dsk-stats button[aria-pressed=true]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-base));box-shadow:inset 0 -2px var(--dsw-alias-brand-primary)}

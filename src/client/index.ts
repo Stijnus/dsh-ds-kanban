@@ -1,4 +1,5 @@
 /** Browser half of DS Kanban: shell contributions over existing Client services. */
+import { createElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -15,9 +16,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { TaskCreator, fetchPresets } from './actions.ts'
 import type { KanbanInjected, PresetOption } from './contracts.ts'
 import { KanbanBoard } from './KanbanBoard.tsx'
+import { IconChecklistOutline14 } from './icons.tsx'
 import { en, zh, type KanbanKey } from './locales.ts'
 import { createRuntimeSource } from './runtime.ts'
-import { SidebarAction } from './SidebarAction.tsx'
 import { createKanbanViewStore } from './store.ts'
 import { createKanbanSettingsScope } from './local-settings.ts'
 import { styles } from './styles.ts'
@@ -28,6 +29,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /** DS Kanban board and action copy. */
     dsKanban: KanbanKey
   }
+}
+
+/** Panel-list row mark: the board's checklist glyph. */
+function KanbanPanelIcon(props: { readonly size?: number; readonly active?: boolean }) {
+  return createElement(IconChecklistOutline14, { size: props.size ?? 18 })
 }
 
 /** Services the browser plugin consumes. */
@@ -53,6 +59,7 @@ export function apply(ctx: Context): void {
 
   ctx.effect(() => () => { runtime.dispose() }, 'ds-kanban: runtime subscriptions')
   ctx.effect(() => ctx.locale.register('dsKanban', { en, zh }), 'ds-kanban: dictionaries')
+  const t = ctx.locale.bind('dsKanban')
   ctx.effect(() => {
     const tag = document.createElement('style')
     tag.dataset.plugin = 'ds-kanban'
@@ -110,22 +117,29 @@ export function apply(ctx: Context): void {
     }
   }
 
-  ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-    name: 'sidebar.footer.action',
-    id: 'ds-kanban',
-    order: -10,
-    store: viewStore,
-    locale: 'dsKanban',
-    inject: () => ({
-      hooks: { runtime, kanbanSettings: settings },
-    }),
-  }, SidebarAction))
-  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-    name: 'shell.overlay',
-    id: 'ds-kanban',
-    order: 10,
+  // Harness 0.2.x exposes a `main` page slot that the vendored 0.1.2-alpha
+  // typings do not declare. Its composed prop kit is the same one the shell
+  // overlay received (store, injected face, hooks, locale and slot hooks), so
+  // register through a narrow cast instead of forking the component contract.
+  type UnlistedSlot = {
+    inject(name: string, factory: () => () => void): void
+    register(meta: Record<string, unknown>, component: unknown): () => void
+  }
+  const unlisted = ctx.slots as unknown as UnlistedSlot
+
+  unlisted.inject('main', () => unlisted.register({
+    name: 'main',
+    key: 'ds-kanban',
     store: viewStore,
     locale: 'dsKanban',
     inject: injected,
   }, KanbanBoard))
+
+  unlisted.inject('sidebar.panellist', () => unlisted.register({
+    name: 'sidebar.panellist',
+    id: 'ds-kanban',
+    order: 25,
+    label: () => t('title'),
+    locale: 'dsKanban',
+  }, KanbanPanelIcon))
 }

@@ -108,24 +108,17 @@ describe('card context progress bar', () => {
 })
 
 describe('board close paths', () => {
-  it('focuses the back control on open and closes via document Escape back to the sidebar action', () => {
+  it('renders as a panel page: inline, no back control, and Escape leaves it alone', () => {
     const close = vi.fn()
-    const opener = document.createElement('button')
-    opener.className = 'dsk-sidebar-action'
-    document.body.appendChild(opener)
     const view = render(<KanbanBoard {...boardProps({ open: true }, { close })} />)
-    const back = view.getByRole('button', { name: 'back' })
-    // The board portals to the document top layer, not the slot render site.
-    expect(view.container.contains(back)).toBe(false)
-    expect(document.body.contains(back)).toBe(true)
-    expect(document.activeElement).toBe(back)
+    // A page renders in the slot site instead of portalling over the shell.
+    expect(view.container.contains(view.container.querySelector('.dsk-root'))).toBe(true)
+    expect(view.queryByRole('button', { name: 'back' })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(close).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(opener)
-    opener.remove()
+    expect(close).not.toHaveBeenCalled()
   })
 
-  it('closes the new-task dialog with Escape before the board itself', () => {
+  it('closes the new-task dialog with Escape when the board is a page', () => {
     const close = vi.fn()
     const setNewTaskOpen = vi.fn()
     render(<KanbanBoard {...boardProps({ open: true, newTaskOpen: true }, { close, setNewTaskOpen })} />)
@@ -134,37 +127,7 @@ describe('board close paths', () => {
     expect(close).not.toHaveBeenCalled()
   })
 
-  it('returns focus to the sidebar action from the back control', () => {
-    const opener = document.createElement('button')
-    opener.className = 'dsk-sidebar-action'
-    document.body.appendChild(opener)
-    const view = render(<KanbanBoard {...boardProps({ open: true }, {})} />)
-    fireEvent.click(view.getByRole('button', { name: 'back' }))
-    expect(document.activeElement).toBe(opener)
-    opener.remove()
-  })
-})
-
-describe('modal focus and submission', () => {
-  it('moves focus into the new-task dialog when it opens over the board and traps Tab inside it', () => {
-    const view = render(<KanbanBoard {...boardProps({ open: true }, {})} />)
-    view.rerender(<KanbanBoard {...boardProps({ open: true, newTaskOpen: true }, {})} />)
-    const dialog = screen.getByRole('dialog')
-    expect(document.activeElement).toBe(dialog)
-    const focusable = [...dialog.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    )].filter(element => !element.hasAttribute('disabled'))
-    const first = focusable[0]!
-    const last = focusable[focusable.length - 1]!
-    last.focus()
-    fireEvent.keyDown(document, { key: 'Tab' })
-    expect(document.activeElement).toBe(first)
-    first.focus()
-    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
-    expect(document.activeElement).toBe(last)
-  })
-
-  it('creates a task from the dialog and closes the board', async () => {
+  it('creates a task from the dialog and closes only the dialog', async () => {
     const close = vi.fn()
     const setNewTaskOpen = vi.fn()
     const createTask = vi.fn(async () => 'created')
@@ -174,7 +137,7 @@ describe('modal focus and submission', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'new.create' }))
     await waitFor(() => expect(createTask).toHaveBeenCalledWith({ prompt: 'Do the work' }))
     expect(setNewTaskOpen).toHaveBeenCalledWith(false)
-    expect(close).toHaveBeenCalled()
+    expect(close).not.toHaveBeenCalled()
   })
 
   it('surfaces a failed creation inside the dialog', async () => {

@@ -10,9 +10,10 @@ function listState(ids: string[]): SessionListState {
   return {
     ids: ids.map(sid),
     byId: Object.fromEntries(ids.map(id => [sid(id), {
-      id: sid(id), displayTitle: id, running: false, blank: true, updatedAt: 0,
-    }])),
-    current: undefined, phase: 'ready', subagentsByParent: {}, jobsBySession: {}, currentAddress: undefined,
+      id: sid(id), displayTitle: id, running: false, blank: true, updatedAt: 0, retainedBy: {},
+    }])) as unknown as SessionListState['byId'],
+    phase: 'ready',
+    projectionsBySession: {},
   }
 }
 

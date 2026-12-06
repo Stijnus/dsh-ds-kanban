@@ -24,10 +24,12 @@ export function createRuntimeHarness(count: number) {
   const ids = Array.from({ length: count }, (_, index) => `session-${index}` as SessionId)
   const faces = new Map(ids.map(id => [id, createFace()]))
   const list: SessionListState = {
-    ids, byId: Object.fromEntries(ids.map(id => [id, {
-      id, displayTitle: id, running: false, blank: true, updatedAt: 0,
-    }])),
-    current: undefined, phase: 'ready', subagentsByParent: {}, jobsBySession: {}, currentAddress: undefined,
+    ids,
+    byId: Object.fromEntries(ids.map(id => [id, {
+      id, displayTitle: id, running: false, blank: true, updatedAt: 0, retainedBy: {},
+    }])) as unknown as SessionListState['byId'],
+    phase: 'ready',
+    projectionsBySession: {},
   }
   const listeners = new Set<() => void>()
   // Only the list and lifecycle methods consumed by RuntimeSource are modeled.

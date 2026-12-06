@@ -13,9 +13,35 @@ afterEach(cleanup)
 const parent = 'parent' as SessionId
 const child = 'child' as SessionId
 
+/** Host-generation catalog rows used by the legacy parent-addressed map. */
+interface LegacyCatalogEntry {
+  readonly kind?: 'child' | 'diagnostic' | 'external'
+  readonly id: SessionId
+  readonly label?: string
+  readonly activity?: 'running' | 'inactive'
+  readonly hasChildren?: boolean
+  readonly mode?: string
+  readonly reason?: string
+}
+
+interface LegacyCatalog {
+  readonly state: 'loading' | 'ready' | 'error'
+  readonly error?: { readonly message?: string } | null
+  readonly entries: readonly LegacyCatalogEntry[]
+}
+
+/**
+ * The alpha host generation published parent-addressed catalogs on the list
+ * snapshot; 0.2.x moved them onto projection values. The tree still prefers
+ * the legacy map when a host supplies it, so the fixtures keep exercising it.
+ */
+type LegacySessionListState = SessionListState & {
+  subagentsByParent: Record<string, LegacyCatalog>
+}
+
 function fixture(dictionary: Record<KanbanKey, string> = en) {
-  const state: SessionListState = {
-    ids: [parent], byId: {}, current: undefined, phase: 'ready', jobsBySession: {}, currentAddress: undefined,
+  const state: LegacySessionListState = {
+    ids: [parent], byId: {} as SessionListState['byId'], phase: 'ready', projectionsBySession: {},
     subagentsByParent: { [parent]: { state: 'ready', error: null, entries: [
       { kind: 'child', id: child, label: 'Research', activity: 'running', hasChildren: false, mode: 'continuable' },
     ] } },
@@ -53,7 +79,7 @@ describe('expanded agents', () => {
     const { state, props } = fixture()
     const view = render(<AgentList parentId={parent} props={props} ancestors={[parent]} />)
     expect(screen.getByText('Model details unavailable')).toBeDefined()
-    state.byId[child] = { id: child, displayTitle: 'Research', running: false, blank: false, updatedAt: 1,
+    state.byId[child] = { id: child, displayTitle: 'Research', running: false, blank: false, updatedAt: 1, retainedBy: {},
       projectionValues: { modelSelection: { next: { provider: 'deepseek', model: 'reasoner' } } } as never }
     state.subagentsByParent = { [parent]: { state: 'ready', error: null, entries: [
       { kind: 'child', id: child, label: 'Research', activity: 'inactive', hasChildren: false, mode: 'continuable' },

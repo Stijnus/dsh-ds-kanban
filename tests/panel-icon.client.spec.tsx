@@ -14,12 +14,9 @@ const sid = (value: string) => value as SessionId
 
 const sessions = (rows: readonly SessionSummary[]): SessionListState => ({
   ids: rows.map(row => row.id),
-  byId: Object.fromEntries(rows.map(row => [row.id, row])),
-  current: undefined,
+  byId: Object.fromEntries(rows.map(row => [row.id, row])) as unknown as SessionListState['byId'],
   phase: 'ready',
-  subagentsByParent: {},
-  jobsBySession: {},
-  currentAddress: undefined,
+  projectionsBySession: {},
 })
 
 const workspaces = (ids: readonly SessionId[]): WorkspaceSnapshot => ({
@@ -33,6 +30,7 @@ const workspaces = (ids: readonly SessionId[]): WorkspaceSnapshot => ({
     updatedAt: '2026-01-01T00:00:00.000Z',
   }],
   archivedSessionIds: [],
+  pinnedSessionIds: [],
 })
 
 function panelProps(
@@ -59,7 +57,7 @@ describe('panel icon attention badge', () => {
   it('overlays the live attention count and keeps the requested glyph size', () => {
     const waiting = sid('wait')
     const view = render(<PanelIcon {...panelProps(
-      sessions([{ id: waiting, displayTitle: 'Waiting task', running: true, blank: false, updatedAt: 1 }]),
+      sessions([{ id: waiting, displayTitle: 'Waiting task', running: true, blank: false, updatedAt: 1, retainedBy: {} }]),
       new Map([[waiting, { pendingInteraction: { kind: 'approval', key: 'approval:1', sessionId: waiting } }]]),
       16,
     )} />)

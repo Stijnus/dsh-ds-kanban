@@ -19,16 +19,16 @@ const goal = (phase: GoalPhase): GoalProjection => ({
   roundsStarted: 12, createdAt: 1, updatedAt: 2,
 })
 const summary = (id: string, overrides: Partial<SessionSummary> = {}): SessionSummary => ({
-  id: sid(id), displayTitle: id, running: false, blank: true, updatedAt: 1, ...overrides,
+  id: sid(id), displayTitle: id, running: false, blank: true, updatedAt: 1, retainedBy: {}, ...overrides,
 })
-const sessions = (rows: readonly SessionSummary[]): SessionListState => ({
+const sessions = (
+  rows: readonly SessionSummary[],
+  projectionsBySession: SessionListState['projectionsBySession'] = {},
+): SessionListState => ({
   ids: rows.map(row => row.id),
-  byId: Object.fromEntries(rows.map(row => [row.id, row])),
-  current: undefined,
+  byId: Object.fromEntries(rows.map(row => [row.id, row])) as unknown as SessionListState['byId'],
   phase: 'ready',
-  subagentsByParent: {},
-  jobsBySession: {},
-  currentAddress: undefined,
+  projectionsBySession,
 })
 const workspaces: WorkspaceSnapshot = {
   phase: 'ready', state: 'idle', error: null,
@@ -41,6 +41,7 @@ const workspaces: WorkspaceSnapshot = {
     updatedAt: '2026-01-01T00:00:00.000Z',
   }],
   archivedSessionIds: [sid('done')],
+  pinnedSessionIds: [],
 }
 /** Visible card ids for durable settings plus a transient search query. */
 const visible = (cards: readonly BoardCard[], overrides: Partial<KanbanSettings> = {}, search = ''): string[] =>
@@ -74,7 +75,7 @@ describe('board projection', () => {
   })
 
   it('keeps stopped, cancelled, and unread finished sessions idle without a completed objective', () => {
-    const rows = ['stopped', 'cancelled', 'unread'].map(id => summary(id, { blank: false, completed: true }))
+    const rows = ['stopped', 'cancelled', 'unread'].map(id => summary(id, { blank: false }))
     const cards = projectCards(sessions(rows), workspaces, new Map(), {}, {})
     expect(cards.map(card => card.column)).toEqual(['idle', 'idle', 'idle'])
     expect(aggregateStats(cards).completed).toBe(0)
@@ -131,11 +132,16 @@ describe('board projection', () => {
       projectionValues: {
         modelSelection: { lastUsed: null, next: { provider: 'deepseek', model: 'chat' } },
         agentPreset: 'headless',
-        sessionStats: { steps: 3 } as never,
         tokenUsage: { uncachedInputTokens: 10, cacheReadTokens: 4, cacheWriteTokens: 2, outputTokens: 5 } as never,
-        contextPressure: { projectedTokens: 50, pressureTokens: 40, contextWindow: 100 } as never,
       },
-    })]), { ...workspaces, items: [], archivedSessionIds: [] }, new Map(), {}, {})
+    })], {
+      [sid('metrics')]: {
+        values: {
+          sessionStats: { steps: 3 },
+          contextPressure: { projectedTokens: 50, pressureTokens: 40, contextWindow: 100 },
+        },
+      } as never,
+    }), { ...workspaces, items: [], archivedSessionIds: [] }, new Map(), {}, {})
     expect(cards[0]).toMatchObject({
       provider: 'deepseek', model: 'chat', preset: 'headless', steps: 3,
       totalTokens: 21, contextPercent: 50,

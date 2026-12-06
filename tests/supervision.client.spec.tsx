@@ -14,10 +14,12 @@ import { exportJson } from '../src/client/export.ts'
 afterEach(cleanup)
 
 const id = 'task-one' as SessionId
-const workspaces = { phase: 'ready', state: 'idle', error: null, items: [], archivedSessionIds: [] } as const
+const workspaces = { phase: 'ready', state: 'idle', error: null, items: [], archivedSessionIds: [], pinnedSessionIds: [] } as const
 const rows = (overrides: Partial<SessionSummary> = {}): SessionListState => ({
-  ids: [id], byId: { [id]: { id, displayTitle: 'Upgrade authentication', blank: false, running: false, updatedAt: 1, ...overrides } },
-  phase: 'ready', current: undefined, subagentsByParent: {}, jobsBySession: {}, currentAddress: undefined,
+  ids: [id],
+  byId: { [id]: { id, displayTitle: 'Upgrade authentication', blank: false, running: false, updatedAt: 1, retainedBy: {}, ...overrides } as SessionSummary },
+  phase: 'ready',
+  projectionsBySession: {},
 })
 const goal = (phase: GoalPhase): GoalProjection => ({
   goal: {
@@ -38,8 +40,8 @@ function props(dictionary: Record<KanbanKey, string> = en): KanbanBoardProps {
   return {
     t: translate(dictionary), openTask: vi.fn(), actions: { setError: vi.fn() },
     archiveTask: vi.fn(), cancelTask: vi.fn(), copyTaskId: vi.fn(),
-    useSessions: (select: (snapshot: { subagentsByParent: Record<string, unknown> }) => unknown) =>
-      select({ subagentsByParent: {} }),
+    useSessions: (select: (snapshot: SessionListState) => unknown) =>
+      select({ ids: [], byId: {} as SessionListState['byId'], phase: 'ready', projectionsBySession: {} }),
     useSessionStatus: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
     setSubagentCatalogOpen: vi.fn(), refreshSubagents: vi.fn(async () => {}), openSubagent: vi.fn(),
   } as unknown as KanbanBoardProps

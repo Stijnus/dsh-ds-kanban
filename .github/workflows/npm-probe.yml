@@ -1,0 +1,26 @@
+name: npm-probe
+
+# Temporary: verifies whether dsh-ds-kanban has an npm trusted publisher
+# configured for this repository, by publishing the current package version
+# over OIDC. Delete after use.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC: npm trusted publishing + provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Publish (trusted publishing)
+        run: npm publish --provenance --access public

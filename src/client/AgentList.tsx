@@ -1,6 +1,8 @@
 /** On-demand direct-child catalogs; opening a row uses Harness subagent navigation. */
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { KanbanKey } from './locales.ts'
 import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps } from './contracts.ts'
 import { errorText, pendingBySession } from './board.ts'
@@ -15,6 +17,17 @@ interface AgentListProps {
 }
 
 /** Observe catalog membership while expanded, without opening child transcripts. */
+/** 0.1.x hosts published `subagentsByParent`; 0.2.x removed it from the list snapshot. */
+function legacyCatalogEntries(
+  sessions: SessionListState,
+  parentId: string,
+): readonly { readonly id: string }[] {
+  const legacy = (sessions as unknown as {
+    subagentsByParent?: Readonly<Record<string, { entries?: readonly { id: string }[] }>>
+  }).subagentsByParent
+  return legacy?.[parentId]?.entries ?? []
+}
+
 export function AgentList({ parentId, props, ancestors, managed = false, visibleIds }: AgentListProps) {
   const sessions = props.useSessions(snapshot => snapshot)
   const status = (props as unknown as SessionStatusProps).useSessionStatus(snapshot => snapshot)
@@ -51,21 +64,22 @@ export function AgentList({ parentId, props, ancestors, managed = false, visible
       const open = visibleIds !== undefined || expanded.has(entry.id)
       return <div className="dsk-agent-row" data-activity={pending.has(entry.id) ? "waiting" : entry.activity} key={entry.id}>
         <button className="dsk-agent-name" type="button" aria-label={t('agents.open', { name: title })} onClick={() => {
-          props.openSubagent({ parentSessionId: parentId, childSessionId: entry.id, mode: entry.mode })
+          const mode = entry.mode === 'one-shot' || entry.mode === 'continuable' ? entry.mode : 'unknown'
+          props.openSubagent({ parentSessionId: parentId, childSessionId: entry.id, mode })
         }}>{title}</button>
         <strong>{t(pending.has(entry.id) ? 'agents.waiting' : entry.activity === 'running' ? 'agents.running' : 'agents.inactive')}</strong>
-        <span className="dsk-agent-mode">{t(`agents.mode.${entry.mode}`)}</span>
+        <span className="dsk-agent-mode">{t(`agents.mode.${entry.mode}` as KanbanKey)}</span>
         <details className="dsk-agent-details"><summary>{t('agents.details')}</summary><div>
         <span>{model?.model === undefined ? t('agents.noModel') : t('agents.nextModel', { model: [model.provider, model.model].filter(Boolean).join('/') })}</span>
         {usage !== undefined && <span>{t('card.tokens', { count: String(usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens) })}</span>}
         {steps !== undefined && <span>{t('card.steps', { count: steps })}</span>}
         {used !== undefined && pressure?.contextWindow !== undefined && pressure.contextWindow > 0 && <span>{t('card.context', { percent: Math.round(Math.min(100, used / pressure.contextWindow * 100)) })}</span>}
         {typeof preset === 'string' && <span>{t('agents.preset', { preset })}</span>}
-        {goal !== undefined && <p>{t('agents.goal', { objective: goal.objective })} · {t(`goal.${goal.phase}`)}</p>}
+        {goal !== undefined && <p>{t('agents.goal', { objective: goal.objective })} · {t(`goal.${goal.phase}` as KanbanKey)}</p>}
         {goal?.blockedReason !== undefined && <p className="dsk-failure">{goal.blockedReason.message}</p>}
         </div></details>
         {entry.hasChildren && !ancestors.includes(entry.id)
-          && (visibleIds === undefined || sessions.subagentsByParent[entry.id]?.entries.some(child => visibleIds.has(child.id))) && <>
+          && (visibleIds === undefined || legacyCatalogEntries(sessions, entry.id).some(child => visibleIds.has(child.id as SessionId))) && <>
           {visibleIds === undefined && <button type="button" aria-expanded={open} onClick={() => { setExpanded(previous => {
             const next = new Set(previous)
             if (next.has(entry.id)) next.delete(entry.id)

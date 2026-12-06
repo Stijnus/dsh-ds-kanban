@@ -33,7 +33,8 @@ export type AgentPresetsListResult =
 export async function fetchPresets(remote: { list(): Promise<AgentPresetsListResult> }): Promise<readonly PresetOption[]> {
   const result = await remote.list()
   if (!result.ok) {
-    if (result.error.code === 'invocation-unavailable') return []
+    // The 0.2.x gateway prefixes local invocations with 'gateway/'.
+    if (result.error.code === 'invocation-unavailable' || result.error.code === 'gateway/invocation-unavailable') return []
     throw new Error(result.error.message)
   }
   return result.value.presets.flatMap(preset => preset.broken === undefined
@@ -48,10 +49,26 @@ export interface AgentPresetRemote {
   >
 }
 
+/** The 0.2.x retain face TaskCreator needs because `create()` no longer retains the new Session. */
+interface RetainCapable {
+  retain(target: SessionId, options: { source: string }): {
+    readonly ready: Promise<{ readonly session: SessionFaceLike }>
+    release(): void
+  }
+}
+
+/** The only Session verbs the create flow uses. */
+interface SessionFaceLike {
+  rename(title: string): Promise<{ ok: true; value: unknown } | { ok: false; error: { message: string } }>
+  prompt(content: { type: 'text'; text: string }[], mode: 'queue'): Promise<{ ok: true; value: unknown } | { ok: false; error: { message: string } }>
+}
+
 /** A single task-creation operation's dependencies. */
 export interface TaskCreationDeps {
   readonly sessions: ISessions
   readonly agentPresets: AgentPresetRemote
+  /** Select the created Session through the runtime's navigation service. */
+  readonly openSession: (target: SessionId) => void
 }
 
 /**
@@ -83,24 +100,38 @@ export class TaskCreator {
     const sessionId = await this.deps.sessions.create(
       input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId },
     )
-    const session = this.deps.sessions.binding(sessionId)?.session
-    if (session === undefined) throw new Error(`created task "${String(sessionId)}" is not locally addressable`)
-    const preset = input.preset?.trim()
-    if (preset) {
-      const selected = await this.deps.agentPresets.select(sessionId, preset)
-      if (!selected.ok) throw new Error(selected.error.message)
+    // DSH 0.2.x `create()` returns after the Host catalogues the Session but
+    // does not retain it, so `binding()` is undefined until the caller holds
+    // a reference. Retain when the service exposes that verb (0.2.x); alpha
+    // hosts created an addressable binding directly.
+    const retainable = this.deps.sessions as unknown as Partial<RetainCapable>
+    const reference = typeof retainable.retain === 'function'
+      ? retainable.retain.call(this.deps.sessions, sessionId, { source: 'dsKanban' })
+      : undefined
+    try {
+      const session = (reference === undefined
+        ? this.deps.sessions.binding(sessionId)?.session
+        : (await reference.ready).session) as SessionFaceLike | undefined
+      if (session === undefined) throw new Error(`created task "${String(sessionId)}" is not locally addressable`)
+      const preset = input.preset?.trim()
+      if (preset) {
+        const selected = await this.deps.agentPresets.select(sessionId, preset)
+        if (!selected.ok) throw new Error(selected.error.message)
+      }
+      const title = input.title?.trim()
+      if (title) {
+        const renamed = await session.rename(title)
+        if (!renamed.ok) throw new Error(renamed.error.message)
+      }
+      const prompt = input.prompt.trim()
+      if (prompt) {
+        const admitted = await session.prompt([{ type: 'text', text: prompt }], 'queue')
+        if (!admitted.ok) throw new Error(admitted.error.message)
+      }
+      this.deps.openSession(sessionId)
+      return sessionId
+    } finally {
+      reference?.release()
     }
-    const title = input.title?.trim()
-    if (title) {
-      const renamed = await session.rename(title)
-      if (!renamed.ok) throw new Error(renamed.error.message)
-    }
-    const prompt = input.prompt.trim()
-    if (prompt) {
-      const admitted = await session.prompt([{ type: 'text', text: prompt }], 'queue')
-      if (!admitted.ok) throw new Error(admitted.error.message)
-    }
-    this.deps.sessions.open(sessionId)
-    return sessionId
   }
 }

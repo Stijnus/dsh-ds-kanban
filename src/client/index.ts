@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { TaskCreator, fetchPresets } from './actions.ts'
-import type { KanbanInjected, PresetOption } from './contracts.ts'
+import type { KanbanInjected, PresetOption, SessionNavigator } from './contracts.ts'
 import { KanbanBoard } from './KanbanBoard.tsx'
 import { PanelIcon } from './PanelIcon.tsx'
 import { en, zh, type KanbanKey } from './locales.ts'
@@ -33,7 +33,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** Services the browser plugin consumes. */
 export const inject = [
   'slots', 'sessions', 'workspaces', 'locale', 'connection', 'remote',
-  'remote.agentPresets',
+  'remote.agentPresets', 'uiWorkspace',
 ]
 
 /**
@@ -44,12 +44,15 @@ export function apply(ctx: Context): void {
   const sessions = ctx.get('sessions') as ISessions
   const workspaces = ctx.get('workspaces') as IWorkspaces
   const connection = ctx.get('connection') as ConnectionHandle
+  // DSH 0.2.x moved Session selection out of the Session controller; the
+  // workspace UI service owns opening a Session or a subagent child.
+  const uiWorkspace = ctx.get('uiWorkspace') as unknown as SessionNavigator
   const settings = createKanbanSettingsScope()
   const remote = ctx.remote
   const runtime = createRuntimeSource(sessions)
   const viewStore = createKanbanViewStore()
   type ViewActions = BoundActions<typeof viewStore>
-  const creator = new TaskCreator({ sessions, agentPresets: remote.agentPresets })
+  const creator = new TaskCreator({ sessions, agentPresets: remote.agentPresets, openSession: target => uiWorkspace.openSession(target) })
 
   ctx.effect(() => () => { runtime.dispose() }, 'ds-kanban: runtime subscriptions')
   ctx.effect(() => ctx.locale.register('dsKanban', { en, zh }), 'ds-kanban: dictionaries')
@@ -79,13 +82,13 @@ export function apply(ctx: Context): void {
         kanbanSettings: settings,
       },
       openTask: (sessionId) => {
-        sessions.open(sessionId)
+        uiWorkspace.openSession(sessionId)
         viewActions.close()
       },
-      // Harness 0.2.x opens a child transcript by session id; the alpha
-      // `openSubagent(address)` entry point no longer exists.
+      // Harness 0.2.x selects a child through the workspace navigator; the
+      // Session controller no longer exposes an open verb.
       openSubagent: address => {
-        sessions.open(address.childSessionId)
+        uiWorkspace.openSession(address)
         viewActions.close()
       },
       // 0.2.x already publishes each Session's subagent catalog through its

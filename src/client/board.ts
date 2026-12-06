@@ -107,8 +107,27 @@ function workspaceIndex(workspaces: readonly WorkspaceView[]): Map<string, Works
   return result
 }
 
-function contextPercent(summary: SessionSummary): number | undefined {
-  const pressure = summary.projectionValues?.contextPressure
+/**
+ * Read one projection value, preferring the list row's summary block and
+ * falling back to the per-Session projection snapshot DSH 0.2.x keeps for
+ * summary-excluded keys (contextPressure, sessionStats).
+ */
+function projectionValue<T>(sessions: SessionListState, summary: SessionSummary, key: string): T | undefined {
+  const summaryValues = summary.projectionValues as Readonly<Record<string, unknown>> | undefined
+  const direct = summaryValues?.[key]
+  if (direct !== undefined) return direct as T
+  const snapshot = (sessions as unknown as {
+    projectionsBySession?: Readonly<Record<string, { values?: Readonly<Record<string, unknown>> }>>
+  }).projectionsBySession?.[summary.id]
+  return snapshot?.values?.[key] as T | undefined
+}
+
+function contextPercent(sessions: SessionListState, summary: SessionSummary): number | undefined {
+  const pressure = projectionValue<{
+    projectedTokens?: number
+    pressureTokens?: number
+    contextWindow?: number
+  }>(sessions, summary, 'contextPressure')
   const used = pressure?.projectedTokens ?? pressure?.pressureTokens
   const capacity = pressure?.contextWindow
   if (used === undefined || capacity === undefined || capacity <= 0) return undefined
@@ -157,12 +176,12 @@ export function projectCards(
     const workspace = bySession.get(id)
     const usage = summary.projectionValues?.tokenUsage
     const selection = summary.projectionValues?.modelSelection?.next
-    const stats = summary.projectionValues?.sessionStats
+    const stats = projectionValue<{ steps?: number }>(sessions, summary, 'sessionStats')
     const goal = summary.projectionValues?.goal
     const totalTokens = usage === undefined
       ? undefined
       : usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens
-    const context = contextPercent(summary)
+    const context = contextPercent(sessions, summary)
     const interaction = status.get(id)?.pendingInteraction
     const isWaiting = interaction !== undefined
     return [{

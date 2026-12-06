@@ -11,14 +11,13 @@ describe('task creation', () => {
     const create = vi.fn(() => new Promise<SessionId>(resolve => { release = resolve }))
     const rename = vi.fn(async () => ({ ok: true as const, value: undefined }))
     const prompt = vi.fn(async () => ({ ok: true as const, value: undefined }))
-    const open = vi.fn()
+    const openSession = vi.fn()
     const sessions = {
       create,
-      open,
       binding: () => ({ session: { rename, prompt } }),
     } as unknown as ISessions
     const select = vi.fn(async () => ({ ok: true as const, value: 'preset' }))
-    const creator = new TaskCreator({ sessions, agentPresets: { select } })
+    const creator = new TaskCreator({ sessions, agentPresets: { select }, openSession })
     const input = { prompt: 'Do the work', title: 'Work', preset: 'headless' }
     const first = creator.create(input)
     const duplicate = creator.create(input)
@@ -29,7 +28,7 @@ describe('task creation', () => {
     expect(select).toHaveBeenCalledWith(sid, 'headless')
     expect(rename).toHaveBeenCalledWith('Work')
     expect(prompt).toHaveBeenCalledTimes(1)
-    expect(open).toHaveBeenCalledWith(sid)
+    expect(openSession).toHaveBeenCalledWith(sid)
   })
 })
 
@@ -39,15 +38,14 @@ describe('task creation failures', () => {
       create: vi.fn(async () => sid),
       binding: () => undefined,
     } as unknown as ISessions
-    const creator = new TaskCreator({ sessions, agentPresets: { select: vi.fn() } })
+    const creator = new TaskCreator({ sessions, agentPresets: { select: vi.fn() }, openSession: vi.fn() })
     await expect(creator.create({ prompt: 'Do it' })).rejects.toThrow('not locally addressable')
   })
 
   it('rejects a failed preset, rename, or prompt step and never opens the session', async () => {
-    const open = vi.fn()
+    const openSession = vi.fn()
     const make = (rename: ReturnType<typeof vi.fn>, prompt: ReturnType<typeof vi.fn>) => ({
       create: vi.fn(async () => sid),
-      open,
       binding: () => ({ session: { rename, prompt } }),
     }) as unknown as ISessions
     const okRename = vi.fn(async () => ({ ok: true as const, value: undefined }))
@@ -57,22 +55,25 @@ describe('task creation failures', () => {
     const presetFail = new TaskCreator({
       sessions: make(okRename, okPrompt),
       agentPresets: { select: vi.fn(async () => ({ ok: false as const, error: { message: 'preset broken' } })) },
+      openSession,
     })
     await expect(presetFail.create({ prompt: 'x', preset: 'headless' })).rejects.toThrow('preset broken')
 
     const renameFail = new TaskCreator({
       sessions: make(vi.fn(async () => ({ ok: false as const, error: { message: 'rename denied' } })), okPrompt),
       agentPresets: { select: okSelect },
+      openSession,
     })
     await expect(renameFail.create({ prompt: 'x', title: 'T' })).rejects.toThrow('rename denied')
 
     const promptFail = new TaskCreator({
       sessions: make(okRename, vi.fn(async () => ({ ok: false as const, error: { message: 'prompt rejected' } }))),
       agentPresets: { select: okSelect },
+      openSession,
     })
     await expect(promptFail.create({ prompt: 'x' })).rejects.toThrow('prompt rejected')
 
-    expect(open).not.toHaveBeenCalled()
+    expect(openSession).not.toHaveBeenCalled()
   })
 })
 

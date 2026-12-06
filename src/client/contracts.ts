@@ -4,7 +4,6 @@ import type { HostObservable, PropsHooks, PropsLocale, PropsRuntime, PropsStore 
 import type { KanbanSettingsScope } from './local-settings.ts'
 import type { SessionStatusSnapshot } from './board.ts'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
@@ -16,6 +15,22 @@ import type { createKanbanViewStore } from './store.ts'
 
 export type { PresetOption } from './actions.ts'
 
+/** Durable direct-parent browsing address accepted by the DSH 0.2.x UiWorkspace service. */
+export interface SubagentAddress {
+  readonly parentSessionId: SessionId
+  readonly childSessionId: SessionId
+  readonly mode: 'one-shot' | 'continuable' | 'unknown'
+}
+
+/**
+ * Session navigation surface of the installed 0.2.x runtime (`ctx.uiWorkspace`).
+ * DSH 0.2.x removed the Session controller's `open`/`openSubagent` verbs; the
+ * workspace UI service is the supported way to select a Session or child.
+ */
+export interface SessionNavigator {
+  openSession(target: SessionId | SubagentAddress): void
+}
+
 export type KanbanHooks = {
   runtime: HostObservable<RuntimeSnapshot>
   connectionGeneration: ConnectionGenerationState
@@ -25,9 +40,9 @@ export type KanbanHooks = {
 export interface KanbanInjected {
   hooks: KanbanHooks
   openTask: (sessionId: SessionId) => void
-  openSubagent: ISessions['openSubagent']
-  setSubagentCatalogOpen: ISessions['setSubagentCatalogOpen']
-  refreshSubagents: ISessions['refreshSubagents']
+  openSubagent: (address: SubagentAddress) => void
+  setSubagentCatalogOpen: (sessionId: SessionId, open: boolean) => void
+  refreshSubagents: (sessionId: SessionId) => Promise<void>
   refresh: () => Promise<void>
   archiveTask: (sessionId: SessionId) => Promise<void>
   cancelTask: (sessionId: SessionId) => Promise<void>

@@ -16,7 +16,15 @@ export const inject: string[] = []
  */
 export function apply(ctx: Context): void {
   ctx.inject(['settings'], (settingsCtx) => {
-    settingsCtx.settings.register(SETTINGS_NAMESPACE, KanbanSettingsSchema)
+    // DSH 0.2.x replaced the atomic `register(namespace, schema)` provider with
+    // SettingsForms (describe/update/replace/mutate) over profile entries. The
+    // board persists its preferences in the browser, so registration stays
+    // optional and only the 0.1.x provider surface performs it.
+    const settings = settingsCtx.settings as unknown as {
+      register?: (namespace: string, schema: unknown) => () => void
+    }
+    if (typeof settings.register !== 'function') return
+    settings.register.call(settings, SETTINGS_NAMESPACE, KanbanSettingsSchema)
   })
 }
 

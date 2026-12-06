@@ -10,11 +10,22 @@ interface SessionSubscription {
 }
 
 function runtimeState(face: SessionFace): RuntimeSessionState {
-  const snapshot = face.getSnapshot()
+  // DSH 0.2.x replaced the snapshot's `queue` with `pendingSubmissions`
+  // (placement 'queued' = admitted but not yet durable). Alpha hosts still
+  // publish `queue`, so read whichever the installed face exposes.
+  const snapshot = face.getSnapshot() as unknown as {
+    running: boolean
+    lastAgentError: string | null
+    queue?: readonly unknown[]
+    pendingSubmissions?: readonly { placement?: string }[]
+  }
+  const queued = snapshot.queue
+    ?? snapshot.pendingSubmissions?.filter(entry => entry.placement === 'queued')
+    ?? []
   return {
     running: snapshot.running,
     lastAgentError: snapshot.lastAgentError,
-    queueLength: snapshot.queue.length,
+    queueLength: queued.length,
   }
 }
 

@@ -1,7 +1,7 @@
 /** On-demand direct-child catalogs; opening a row uses Harness subagent navigation. */
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { KanbanKey } from './locales.ts'
 import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps } from './contracts.ts'
@@ -16,7 +16,21 @@ interface AgentListProps {
   readonly ancestors: readonly string[]
 }
 
-/** Observe catalog membership while expanded, without opening child transcripts. */
+/**
+ * Read one projection value, preferring the list row's summary block and
+ * falling back to the per-Session projection snapshot DSH 0.2.x keeps for
+ * summary-excluded keys (contextPressure, sessionStats).
+ */
+function projectionValue<T>(sessions: SessionListState, summary: SessionSummary | undefined, key: string): T | undefined {
+  const summaryValues = summary?.projectionValues as Readonly<Record<string, unknown>> | undefined
+  const direct = summaryValues?.[key]
+  if (direct !== undefined) return direct as T
+  const snapshot = (sessions as unknown as {
+    projectionsBySession?: Readonly<Record<string, { values?: Readonly<Record<string, unknown>> }>>
+  }).projectionsBySession?.[summary?.id ?? '']
+  return snapshot?.values?.[key] as T | undefined
+}
+
 /** 0.1.x hosts published `subagentsByParent`; 0.2.x removed it from the list snapshot. */
 function legacyCatalogEntries(
   sessions: SessionListState,
@@ -28,6 +42,7 @@ function legacyCatalogEntries(
   return legacy?.[parentId]?.entries ?? []
 }
 
+/** Observe catalog membership while expanded, without opening child transcripts. */
 export function AgentList({ parentId, props, ancestors, managed = false, visibleIds }: AgentListProps) {
   const sessions = props.useSessions(snapshot => snapshot)
   const status = (props as unknown as SessionStatusProps).useSessionStatus(snapshot => snapshot)
@@ -56,8 +71,8 @@ export function AgentList({ parentId, props, ancestors, managed = false, visible
       const model = summary?.projectionValues?.modelSelection?.next
       const preset = summary?.projectionValues?.agentPreset
       const usage = summary?.projectionValues?.tokenUsage
-      const steps = summary?.projectionValues?.sessionStats?.steps
-      const pressure = summary?.projectionValues?.contextPressure
+      const steps = projectionValue<{ steps?: number }>(sessions, summary, 'sessionStats')?.steps
+      const pressure = projectionValue<{ projectedTokens?: number; pressureTokens?: number; contextWindow?: number }>(sessions, summary, 'contextPressure')
       const used = pressure?.projectedTokens ?? pressure?.pressureTokens
       const goal = summary?.projectionValues?.goal?.goal
       const title = entry.label ?? summary?.displayTitle ?? entry.id

@@ -5,7 +5,7 @@ import {
 } from './settings.ts'
 
 /** Versioned schema enforced before the settings provider commits an atomic write. */
-export const KanbanSettingsSchema: z<KanbanSettings> = z.object({
+export const KanbanSettingsSchema = z.object({
   version: z.const(SETTINGS_VERSION).default(SETTINGS_VERSION),
   manual: z.dict(z.union([...MANUAL_COLUMNS])).default({}),
   workspace: z.string().default(''),
@@ -18,4 +18,4 @@ export const KanbanSettingsSchema: z<KanbanSettings> = z.object({
   density: z.union([...DENSITIES]).default('comfortable'),
   timeMode: z.union([...TIME_MODES]).default('relative'),
   contextWarningPercent: z.number().step(1).min(1).max(100).default(80),
-})
+}) as unknown as z<KanbanSettings>

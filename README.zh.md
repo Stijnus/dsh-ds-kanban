@@ -42,7 +42,7 @@ DS Kanban 把 DeepSeek Harness 会话变成一块实时操作看板。它是一�
 | 浏览器 | 支持 `localStorage` 和现代 CSS 的当前浏览器引擎。看板运行在 Harness Web UI 内，并继承其主题。 |
 | 构建工具链 | 仅从源码构建时需要：Node `^22.19.0 || >=24.0.0` 和 pnpm 11。 |
 
-> **兼容性：** 插件版本与 Harness 版本独立演进。本 README 记录 `0.3.x` 系列。如果安装后看不到看板，请参阅[故障排查](#故障排查)。
+> **兼容性：** 插件版本与 Harness 版本独立演进。本 README 记录 `0.4.x` 系列。如果安装后看不到看板，请参阅[故障排查](#故障排查)。
 
 ## 安装
 
@@ -51,7 +51,7 @@ DS Kanban 把 DeepSeek Harness 会话变成一块实时操作看板。它是一�
 ### 方式一 —— npm（推荐）
 
 ```bash
-dsh plugin --profile <profile> add dsh-ds-kanban@0.4.0
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.1
 ```
 
 npm 版本由 GitHub Actions 从对应 tag 构建，并通过 npm trusted publishing 发布，附带 SLSA provenance 证明。
@@ -61,13 +61,13 @@ npm 版本由 GitHub Actions 从对应 tag 构建，并通过 npm trusted publis
 从 [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases) 下载 `dsh-ds-kanban-<version>.tgz`，然后从本地安装：
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.0.tgz
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.1.tgz
 ```
 
 也可以直接把发布 URL 交给 pnpm：
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.4.0/dsh-ds-kanban-0.4.0.tgz
+dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.4.1/dsh-ds-kanban-0.4.1.tgz
 ```
 
 tarball 已包含构建好的 Host 与 Client bundle，因此不需要构建许可。
@@ -75,7 +75,7 @@ tarball 已包含构建好的 Host 与 Client bundle，因此不需要构建许�
 ### 方式三 —— 固定 git 引用
 
 ```bash
-dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.4.0
+dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.4.1
 ```
 
 git 安装拉取的是源码，因此 pnpm 会运行包的 `prepare` 构建。pnpm 11+ 会先阻止该构建，直到显式允许：把 pnpm 打印的包键原样复制进 profile 的 `pnpm-workspace.yaml` 的 `allowBuilds` 映射（pnpm 10 使用 `onlyBuiltDependencies` 列表），然后重新执行 `add` 命令。固定 commit 或 tag，避免后续推送静默改变所运行的内容；并把这个允许视为在你的机器上执行该包构建的许可。
@@ -110,7 +110,7 @@ https://raw.githubusercontent.com/Stijnus/dsh-composer-predictions/main/market-i
 用新版本重复安装，然后重启：
 
 ```bash
-dsh plugin --profile <profile> add dsh-ds-kanban@0.4.0
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.1
 ```
 
 profile 会精确固定 npm 版本、tarball、URL 或 git 引用，因此添加更新的规格会替换旧版本。

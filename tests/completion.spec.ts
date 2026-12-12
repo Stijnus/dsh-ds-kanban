@@ -101,6 +101,42 @@ describe('completion journal', () => {
     source.dispose()
   })
 
+  it('treats a reconnect re-baseline as unknown rather than stamping it "now"', () => {
+    const harness = listHarness({ one: true })
+    const connectionListeners = new Set<() => void>()
+    let generation = 1
+    const connection = {
+      getSnapshot: () => generation,
+      subscribe(listener: () => void) {
+        connectionListeners.add(listener)
+        return () => { connectionListeners.delete(listener) }
+      },
+    }
+    let clock = 1_000
+    const source = createCompletionSource(harness.list, () => clock, connection)
+    clock = 2_000
+    harness.emit()
+    expect(source.getSnapshot()).toEqual({})
+
+    generation = 2
+    for (const listener of connectionListeners) listener()
+    clock = 90_000
+    harness.set('one', false)
+    harness.emit()
+    // The stop happened while the stream was down, so no finish time is claimed.
+    expect(source.getSnapshot()).toEqual({})
+
+    clock = 100_000
+    harness.set('one', true)
+    harness.emit()
+    clock = 190_000
+    harness.set('one', false)
+    harness.emit()
+    expect(source.getSnapshot().one).toEqual({ startedAt: 100_000, finishedAt: 190_000 })
+    source.dispose()
+    expect(connectionListeners.size).toBe(0)
+  })
+
   it('stops publishing after disposal and detaches its list subscription', () => {
     const harness = listHarness({ one: true })
     const source = createCompletionSource(harness.list)

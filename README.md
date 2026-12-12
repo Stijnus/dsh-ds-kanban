@@ -16,7 +16,7 @@ DS Kanban turns your DeepSeek Harness sessions into a live operations board. It 
 - Durable goal and subagent visibility without opening transcripts.
 - Create tasks, open sessions, stop a turn, archive, copy task IDs, and export JSON or CSV.
 - Keyboard navigation, focus management, light/dark theme tokens, and English/Chinese UI following the Harness locale.
-- No polling, no telemetry, and no requests outside the local Harness connection.
+- No polling, no telemetry, and no requests outside the local Harness connection; a one-minute repaint keeps relative timestamps honest.
 
 ## Contents
 
@@ -161,7 +161,7 @@ A card shows its title and status, workspace (or working directory / task ID), b
 | Refresh | **Refresh tasks** in the toolbar. Agent-tree refresh does the same list refresh. |
 | Export | **Export JSON** or **Export CSV** in the toolbar. |
 
-A running card that has not reported activity for **10 minutes** gets a stale warning. The threshold is fixed projection policy, not a stored preference. Attention buttons only navigate to the session; approvals and answers stay with the Harness interaction that owns them.
+A running card whose latest known activity — the last prompt or an observed turn start — is older than **10 minutes** gets a stale warning. The threshold is fixed projection policy, not a stored preference. Attention buttons only navigate to the session; approvals and answers stay with the Harness interaction that owns them.
 
 ### Catching up on finished agents
 
@@ -172,14 +172,16 @@ With several conversations in flight, an agent that stops while you are reading 
 | Conversation title and workspace | Session list and Workspace projection |
 | Agent: preset, then provider/model | Agent-preset and model-selection projections |
 | Subagent count | The Session's published subagent catalog |
+| Goal objective or failure line | Goal and runtime-failure projections on the card |
 | Finish time and turn duration | Observed by this client from the Session list's running flag |
 
 - The rail covers the whole workspace scope, so a **Status** or search filter cannot hide a finish you have not seen.
 - Selecting a row opens that conversation. Opening it is what clears the reminder; the board only reports the reminder Harness already tracks.
+- Rows wrap into a grid, so nothing is scrolled out of sight. Eight rows show at once; **Show all** reveals the rest.
 - **Hide** / **Show** collapses the rail and keeps the unreviewed count in its header.
 - **Recently finished** in the sort menu orders every column by the same finish time.
 
-Cards label their last turn explicitly: **Working now** while a turn runs, **Finished …** for a stop this client watched, and **Last prompt …** otherwise. The durable activity time on a Harness session row is the latest human prompt, not the agent's last work, so the board never presents it as a finish. A **Finished · review** badge marks the cards the rail lists, and an observed turn also shows its duration, for example **ran 6m**.
+Cards label their last turn explicitly: **Working now** while a turn runs, **Finished …** for a stop this client watched, and **Last prompt …** otherwise. The durable activity time on a Harness session row is the latest human prompt, not the agent's last work, so the board never presents it as a finish. An **Unreviewed** badge marks the cards the rail lists, and an observed turn also shows its duration, for example **ran 6m**.
 
 The reminder and the elapsed times are observations, not durable history: a stop that happened before this client started has no finish time and sorts by prompt time instead.
 
@@ -194,9 +196,9 @@ Sort orders:
 
 | Order | Behaviour |
 | --- | --- |
-| Recent activity | Newest activity first (default). |
+| Recent activity | Newest activity first (default), counting both a prompt and an observed finish. |
 | Recently finished | Latest observed finish first; tasks without an observed finish fall back to their prompt time. |
-| Oldest activity | Oldest activity first. |
+| Oldest activity | Oldest activity first, on the same definition of activity. |
 | Title | Alphabetical by title. |
 | Token usage | Most tokens first; tasks without usage data sort last. |
 | Context risk | Closest to the context limit first. |
@@ -392,7 +394,7 @@ cordis.patch.yml          Bundle patch: inserts the Host plugin row
 
 - **No second task store.** `board.ts` projects cards from the authoritative Session list, Workspace snapshot, pending-interaction status, per-session runtime faces, and optional projections (goal, model, token usage, context pressure). It never writes those facts.
 - **Two shell contributions.** The client registers one `sidebar.panellist` item (checklist icon plus attention badge) and one `main` page (the board). The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available.
-- **No routes, timers, or polling.** All mutations reuse existing authenticated Harness services: session create/retain/rename/prompt/cancel, `uiWorkspace` navigation, workspace archive, agent-preset selection, and session refresh. The Host adds only a best-effort settings registration.
+- **No routes or polling.** All mutations reuse existing authenticated Harness services: session create/retain/rename/prompt/cancel, `uiWorkspace` navigation, workspace archive, agent-preset selection, and session refresh. The Host adds only a best-effort settings registration.
 - **Harness 0.2.2 surfaces.** Session selection goes through `uiWorkspace`, a newly created Session is retained while the create flow configures it, agent catalogs come from projection values, queue length comes from pending submissions, and context/step metrics fall back to per-Session projection snapshots. Legacy host generations still use their parent-addressed catalog map and retain/queue fields.
 - **Lifecycle-owned resources.** Session subscriptions, slot registrations, locale dictionaries, and the injected stylesheet are removed when the plugin scope is disposed; component subscriptions release their settings listeners.
 - **Pure, memo-friendly projection.** Runtime callbacks suppress unchanged values, immutable snapshots keep unaffected entries, and unchanged cards retain object identity so memoized cards skip unrelated updates.
@@ -436,12 +438,12 @@ See [`SECURITY.md`](SECURITY.md) for the full threat and data summary.
 
 - **Harness API gaps.** The current client APIs do not expose authoritative cost, task start/runtime history, durable completion timestamps, tool-call totals, Git branch/worktree, changed-file counts, short final-result summaries, pin/unpin, or unarchive. DS Kanban therefore offers no cost or runtime sort and omits those metrics rather than synthesizing them.
 - **Completion count.** The completed statistic counts Goal complete cards under the active filters; it is not a daily completion count.
-- **Observed completion times.** Harness exposes no durable "agent finished at" timestamp. The catch-up rail's order, elapsed times, and turn durations are observations of this client while it runs: they are not stored, do not survive a restart, and never claim a finish the client did not see.
+- **Observed completion times.** Harness exposes no durable "agent finished at" timestamp. The catch-up rail's order, elapsed times, and turn durations are observations of this client while it runs: they are not stored, do not survive a restart, and never claim a finish the client did not see — a turn bounded by a disconnect or a restart simply has no observed window.
 - **Archive is one-way** in the supported client API. Archived tasks stay visible only with **Include archived**.
 - **Top-level scope.** The board projects top-level sessions. Child agent rows are excluded from filters, totals, and exports.
 - **Direct subagents only on 0.2.x.** Current Harness publishes direct child catalogs, so deeper ancestry is not shown.
 - **Fixed policy constants.** A running card becomes stale after 10 minutes without activity, and columns page at 60 cards.
-- **No polling.** The board updates from live subscriptions and the reconnect loop; it adds no timer or background refresh.
+- **No polling.** The board updates from live subscriptions and the reconnect loop. One display-only timer re-renders relative timestamps and the stale threshold every minute; it performs no I/O or background refresh.
 - **Model label.** A card shows the *next* model selection, which is not necessarily the model that served the previous request.
 - **Goal semantics.** An active goal does not prove automatic continuation is armed, and Goal complete is not editorial acceptance.
 - **Preferences** are browser-local and not synced with the Harness profile or across machines.

@@ -5,7 +5,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { GoalId, GoalProjection, GoalPhase } from '@deepseek-ai/dsh-goal/client'
 import type { SessionStatusSnapshot } from '../src/client/board.ts'
 import {
-  aggregateStats, attentionReason, catchUpCards, contextTone, createCardProjector, dropColumn, filterCards, groupCards, projectCards, staleMinutes, unreadCount, STALE_RUNNING_MINUTES, type BoardCard, type BoardColumn,
+  aggregateStats, attentionReason, catchUpCards, contextTone, createCardProjector, dropColumn, filterCards, groupCards, projectCards, staleMinutes, STALE_RUNNING_MINUTES, type BoardCard, type BoardColumn,
 } from '../src/client/board.ts'
 import { DEFAULT_SETTINGS, type KanbanSettings } from '../src/settings.ts'
 import { COLUMN_CARD_PAGE_SIZE, visibleColumnCards } from '../src/client/KanbanBoard.tsx'
@@ -207,6 +207,35 @@ describe('finished-agent catch-up', () => {
     expect(cards[1]).not.toHaveProperty('childCount')
   })
 
+  it('does not advertise a catch-up for a session that started working again', () => {
+    const status: SessionStatusSnapshot = new Map([[sid('busy'), { completionUnread: true }]])
+    const cards = projectCards(
+      sessions([summary('busy', { blank: false, running: true })]),
+      { ...workspaces, items: [], archivedSessionIds: [] }, status, {}, {},
+    )
+    expect(cards[0]?.column).toBe('running')
+    expect(cards[0]).not.toHaveProperty('unread')
+  })
+
+  it('counts only children the agent tree can open', () => {
+    const cards = projectCards(sessions([summary('one', {
+      blank: false,
+      projectionValues: {
+        subagentCatalog: [
+          { id: 'child-one', mode: 'continuable' },
+          { id: 'child-two', mode: 'external' },
+        ],
+      } as never,
+    })]), { ...workspaces, items: [], archivedSessionIds: [] }, new Map(), {}, {})
+    expect(cards[0]?.childCount).toBe(1)
+
+    const externalOnly = projectCards(sessions([summary('two', {
+      blank: false,
+      projectionValues: { subagentCatalog: [{ id: 'outside', mode: 'external' }] } as never,
+    })]), { ...workspaces, items: [], archivedSessionIds: [] }, new Map(), {}, {})
+    expect(externalOnly[0]).not.toHaveProperty('childCount')
+  })
+
   it('orders the rail by observed finish, then prompt time, and bounds the rows', () => {
     const cards: BoardCard[] = [
       { id: 'old-finish', title: 'Old', column: 'idle', archived: false, running: false, waiting: false, updatedAt: 90, blank: false, unread: true, finishedAt: 10 },
@@ -217,8 +246,17 @@ describe('finished-agent catch-up', () => {
     ]
     expect(catchUpCards(cards, 8).map(card => card.id)).toEqual(['new-finish', 'unobserved', 'old-finish'])
     expect(catchUpCards(cards, 1).map(card => card.id)).toEqual(['new-finish'])
-    expect(unreadCount(cards)).toBe(3)
-    expect(unreadCount([])).toBe(0)
+    expect(catchUpCards(cards, cards.length)).toHaveLength(3)
+  })
+
+  it('treats an observed finish as recent activity', () => {
+    const cards: BoardCard[] = [
+      { id: 'prompted-now', title: 'A', column: 'idle', archived: false, running: false, waiting: false, updatedAt: 900, blank: false },
+      { id: 'finished-now', title: 'B', column: 'idle', archived: false, running: false, waiting: false, updatedAt: 10, blank: false, finishedAt: 950 },
+      { id: 'running-now', title: 'C', column: 'running', archived: false, running: true, waiting: false, updatedAt: 10, blank: false, startedAt: 940 },
+    ]
+    expect(visible(cards, { sort: 'recent' })).toEqual(['finished-now', 'running-now', 'prompted-now'])
+    expect(visible(cards, { sort: 'oldest' })).toEqual(['prompted-now', 'running-now', 'finished-now'])
   })
 
   it('sorts by observed finish with the prompt time as the fallback', () => {
@@ -265,6 +303,13 @@ describe('stale running cards', () => {
     updatedAt: 0, blank: false, ...overrides,
   })
   const now = STALE_RUNNING_MINUTES * 60_000
+
+  it('measures inactivity from the latest known activity, including a turn start', () => {
+    const staleFromStart = card({ updatedAt: now - 60 * 60_000, startedAt: now - 20 * 60_000 })
+    expect(staleMinutes(staleFromStart, now)).toBe(20)
+    const freshStart = card({ updatedAt: now - 60 * 60_000, startedAt: now - 60_000 })
+    expect(staleMinutes(freshStart, now)).toBeUndefined()
+  })
 
   it('reports inactivity only for running cards that stopped reporting', () => {
     expect(staleMinutes(card(), now)).toBe(STALE_RUNNING_MINUTES)

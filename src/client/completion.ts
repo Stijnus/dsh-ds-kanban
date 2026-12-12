@@ -20,7 +20,7 @@ export type CompletionSnapshot = Readonly<Record<string, CompletionEntry>>
 
 /** Observed completions plus the subscription lifecycle the plugin scope owns. */
 export interface CompletionSource extends ObservableSnapshot<CompletionSnapshot> {
-  /** Remove the list subscription. */
+  /** Remove the list and connection subscriptions. */
   dispose(): void
 }
 
@@ -42,24 +42,40 @@ interface TurnState {
  * rather than inventing one. Removed Sessions leave the snapshot, so the map
  * never outlives the list it describes.
  *
+ * A connection generation change means the list re-baselines: a turn that
+ * started or stopped while the stream was down would otherwise be stamped with
+ * the reconnect time. The first reconcile after a generation change therefore
+ * rebases state silently and drops that Session's window instead of claiming
+ * boundaries the client did not observe.
+ *
  * @param list - live Client Session list.
  * @param now - clock; injectable for deterministic tests.
+ * @param connection - connection-generation source, when the host provides one.
  * @returns identity-stable completion snapshot source.
  */
 export function createCompletionSource(
   list: ObservableSnapshot<SessionListState>,
   now: () => number = Date.now,
+  connection?: ObservableSnapshot<unknown>,
 ): CompletionSource {
   const listeners = new Set<() => void>()
   const turns = new Map<string, TurnState>()
   let snapshot: CompletionSnapshot = {}
   let disposed = false
+  let rebasing = false
 
   const reconcile = (): void => {
     if (disposed) return
     const state = list.getSnapshot()
     const ids = new Set<string>(state.ids)
+    const silent = rebasing
+    rebasing = false
     let next: Record<string, CompletionEntry> | undefined
+    const dropEntry = (id: string): void => {
+      if (snapshot[id] === undefined) return
+      next ??= { ...snapshot }
+      delete next[id]
+    }
     const setEntry = (id: string, entry: CompletionEntry): void => {
       const current = snapshot[id]
       if (current !== undefined
@@ -71,10 +87,9 @@ export function createCompletionSource(
     for (const id of turns.keys()) {
       if (ids.has(id)) continue
       turns.delete(id)
-      if (snapshot[id] === undefined) continue
-      next ??= { ...snapshot }
-      delete next[id]
-    }    for (const id of state.ids) {
+      dropEntry(id)
+    }
+    for (const id of state.ids) {
       const row = state.byId[id]
       if (row === undefined) continue
       const running = row.running === true
@@ -84,6 +99,13 @@ export function createCompletionSource(
         continue
       }
       if (previous.running === running) continue
+      if (silent) {
+        // Reconnect re-baseline: the boundary happened off-stream, so the
+        // window is unknown rather than "now".
+        turns.set(id, { running })
+        dropEntry(id)
+        continue
+      }
       if (running) {
         // A new turn supersedes the previous completion: the card is busy again.
         const startedAt = now()
@@ -104,6 +126,7 @@ export function createCompletionSource(
   }
 
   const disposeList = list.subscribe(reconcile)
+  const disposeConnection = connection?.subscribe(() => { rebasing = true }) ?? (() => {})
   reconcile()
   return {
     getSnapshot: () => snapshot,
@@ -116,6 +139,7 @@ export function createCompletionSource(
       if (disposed) return
       disposed = true
       disposeList()
+      disposeConnection()
       listeners.clear()
     },
   }

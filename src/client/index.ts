@@ -51,7 +51,7 @@ export function apply(ctx: Context): void {
   const settings = createKanbanSettingsScope()
   const remote = ctx.remote
   const runtime = createRuntimeSource(sessions)
-  const completions = createCompletionSource(sessions.list)
+  const completions = createCompletionSource(sessions.list, Date.now, connection.generation)
   const viewStore = createKanbanViewStore()
   type ViewActions = BoundActions<typeof viewStore>
   const creator = new TaskCreator({ sessions, agentPresets: remote.agentPresets, openSession: target => uiWorkspace.openSession(target) })

@@ -138,6 +138,21 @@ function projectionValue<T>(sessions: SessionListState, summary: SessionSummary,
   return snapshot?.values?.[key] as T | undefined
 }
 
+/**
+ * Count catalog rows a participant can actually open. External executions are
+ * filtered out of the agent tree, so counting them here would promise rows the
+ * card cannot expand.
+ * @param catalog - raw `subagentCatalog` projection value.
+ * @returns the number of openable direct children.
+ */
+function openableChildren(catalog: readonly unknown[]): number {
+  let count = 0
+  for (const entry of catalog) {
+    if ((entry as { mode?: unknown }).mode !== 'external') count += 1
+  }
+  return count
+}
+
 function contextPercent(sessions: SessionListState, summary: SessionSummary): number | undefined {
   const pressure = projectionValue<{
     projectedTokens?: number
@@ -203,10 +218,13 @@ export function projectCards(
     const entry = status.get(id)
     const interaction = entry?.pendingInteraction
     const isWaiting = interaction !== undefined
+    const isRunning = summary.running || run?.running === true
     const completion = completions[id]
     // 0.2.x carries direct children as a catalog array; a 0.1.2-alpha host omits it.
+    // External rows describe executions outside this client, which the agent tree
+    // cannot open, so they are not counted as children the operator can visit.
     const catalog = (summary.projectionValues as unknown as { subagentCatalog?: unknown } | undefined)?.subagentCatalog
-    const childCount = Array.isArray(catalog) ? catalog.length : undefined
+    const childCount = Array.isArray(catalog) ? openableChildren(catalog) : undefined
     return [{
       id,
       title: summary.displayTitle,
@@ -214,7 +232,7 @@ export function projectCards(
       ...(summary.cwd === undefined ? {} : { cwd: summary.cwd }),
       column: cardColumn(summary, run, isWaiting, manual[id]),
       archived: archived.has(id),
-      running: summary.running || run?.running === true,
+      running: isRunning,
       waiting: isWaiting,
       ...(interaction?.kind === undefined ? {} : { interactionKind: interaction.kind }),
       ...(run?.lastAgentError ? { failure: run.lastAgentError } : {}),
@@ -229,7 +247,9 @@ export function projectCards(
       ...(stats === undefined ? {} : { steps: stats.steps }),
       ...(totalTokens === undefined ? {} : { totalTokens }),
       ...(context === undefined ? {} : { contextPercent: context }),
-      ...(entry?.completionUnread === true ? { unread: true } : {}),
+      // A Session that is working again has nothing to catch up on, whatever
+      // order the reminder and the running flag arrived in.
+      ...(entry?.completionUnread === true && !isRunning ? { unread: true } : {}),
       ...(completion?.finishedAt === undefined ? {} : { finishedAt: completion.finishedAt }),
       ...(completion?.startedAt === undefined ? {} : { startedAt: completion.startedAt }),
       ...(childCount === undefined || childCount === 0 ? {} : { childCount }),
@@ -299,15 +319,6 @@ export function isCatchUp(card: BoardCard): boolean {
 }
 
 /**
- * Count unreviewed completions across the scoped cards.
- * @param cards - cards in the operator's workspace scope.
- * @returns how many agents finished and were not reviewed.
- */
-export function unreadCount(cards: readonly BoardCard[]): number {
-  return cards.reduce((total, card) => total + (isCatchUp(card) ? 1 : 0), 0)
-}
-
-/**
  * Order unreviewed completions for the catch-up rail, newest finish first.
  * The ordering prefers an observed stop time and falls back to the prompt time
  * for a Session whose stop this client did not see.
@@ -329,14 +340,30 @@ export const STALE_RUNNING_MINUTES = 10
 /**
  * Inactivity on a running card, or undefined while it is still reporting.
  * Waiting cards are excluded: the operator, not the agent, is the blocker there.
+ * The reference point is the latest activity the board knows about, so a turn
+ * that started after the last prompt is measured from its start rather than
+ * inheriting an older prompt time.
  * @param card - current card projection.
  * @param now - current time; injectable for deterministic tests.
  * @returns whole minutes of inactivity once past the stale threshold.
  */
 export function staleMinutes(card: BoardCard, now: number = Date.now()): number | undefined {
   if (card.column !== 'running') return undefined
-  const minutes = Math.floor((now - card.updatedAt) / 60_000)
+  const minutes = Math.floor((now - lastActivity(card)) / 60_000)
   return minutes >= STALE_RUNNING_MINUTES ? minutes : undefined
+}
+
+/**
+ * Latest event the board knows about for a card. A turn start and an observed
+ * stop are both activity, so a session is not "old" merely because nobody typed
+ * after it started working.
+ */
+export function lastActivity(card: BoardCard): number {
+  return Math.max(
+    card.updatedAt,
+    card.startedAt ?? Number.NEGATIVE_INFINITY,
+    card.finishedAt ?? Number.NEGATIVE_INFINITY,
+  )
 }
 
 /**
@@ -360,11 +387,13 @@ export function dropColumn(
 
 function compareCards(a: BoardCard, b: BoardCard, sort: SortOrder): number {
   switch (sort) {
-    case 'oldest': return a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)
+    case 'oldest': return lastActivity(a) - lastActivity(b) || a.id.localeCompare(b.id)
     case 'title': return a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
     case 'tokens': return (b.totalTokens ?? -1) - (a.totalTokens ?? -1) || b.updatedAt - a.updatedAt
     case 'risk': return (b.contextPercent ?? -1) - (a.contextPercent ?? -1) || a.updatedAt - b.updatedAt
-    case 'recent': return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
+    // Activity covers both directions: a session can be recent because the
+    // operator prompted it or because its agent just stopped.
+    case 'recent': return lastActivity(b) - lastActivity(a) || a.id.localeCompare(b.id)
     // Observed finishes first; a Session this client never saw stop falls back
     // to its prompt time instead of posing as a recent finish.
     case 'finished':

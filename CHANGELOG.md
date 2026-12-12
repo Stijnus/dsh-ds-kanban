@@ -6,18 +6,28 @@ All notable changes to this plugin are documented in this file.
 
 ### Added
 
-- A **Catch up on finished agents** rail above the columns lists every conversation whose agent stopped while it was not the open conversation, newest finish first, with its workspace, the preset and model that worked it, its direct-subagent count, and the last turn's duration. Selecting a row opens that conversation, which is what clears the reminder.
-- A plugin-scoped observation journal records when each Session stopped and started from the Session list's authoritative `running` flag, so the board can order finishes and show turn durations that Harness publishes no timestamp for. It never fabricates a boundary it did not witness and is discarded with the plugin scope.
-- **Recently finished** sort order, which orders every column by observed finish time and falls back to prompt time.
+- A **Catch up on finished agents** rail above the columns lists every conversation whose agent stopped while it was not the open conversation, newest finish first. Each row shows the conversation, workspace, preset and model, subagent count, the goal objective or failure line, and how long ago plus how long the turn ran. Selecting a row opens that conversation, which is what clears the reminder.
+- A plugin-scoped observation journal records when each Session stopped and started from the Session list's authoritative `running` flag, so the board can order finishes and show turn durations that Harness publishes no timestamp for. It never fabricates a boundary it did not witness, drops turn windows that a reconnect or restart cut in half, and is discarded with the plugin scope.
+- **Recently finished** sort order, which orders every column by observed finish time.
+
+### Changed
+
+- Relative labels age on the board: an internal minute tick re-renders the rail and the memoized cards, so "just now" cannot stay on screen for an hour.
+- **Recent** and **Oldest** ordering count an observed finish or turn start as activity, not just a human prompt.
+- The stale-running warning measures from the last known activity — prompt or observed turn start — instead of only the prompt.
+- The rail wraps its rows into a grid; eight show at once and **Show all** reveals the remainder, so no row hides in a horizontal scroller.
 
 ### Fixed
 
-- Card timestamps no longer call the last human prompt "last activity". A card now reads **Working now**, **Finished …** for an observed stop, or **Last prompt …** otherwise, and a **Finished · review** badge marks the unread completions the rail lists.
-- An observed turn duration appears on the card and in the rail when both bounds are known.
+- Card timestamps no longer call the last human prompt "last activity". A card reads **Working now**, **Finished …** for an observed stop, or **Last prompt …** otherwise, and an **Unreviewed** badge marks the completions the rail lists.
+- The rail's finish time, its **Unreviewed** badge, and the Goal complete status label mix the success token with the label ink, so they stay legible on a light shell where the raw success fill measures about 2.3:1.
+- The rail's rows expose their full content as the button name, use a `<time>` element, announce the unreviewed count through a live region, and label the section by its heading.
+- Subagent counts skip catalog rows marked external, which the agent tree cannot open.
+- A Session that started working again is never shown as unreviewed, whatever order the reminder and running flag arrived in.
 
 ### Documentation
 
-- README, README.zh, and ARCHITECTURE describe the catch-up rail, the observed-versus-durable timestamp distinction, and the new sort order.
+- README, README.zh, and ARCHITECTURE describe the catch-up rail, the observed-versus-durable timestamp distinction, the sort and stale basis, and the new sort order.
 
 ## 0.3.5 — 2026-12-06
 

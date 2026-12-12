@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -80,19 +80,31 @@ function unreadBoard(overrides: Record<string, unknown> = {}): KanbanBoardProps 
 
 describe('catch-up rail', () => {
   it('lists unreviewed finishes newest first with the agent that worked each one', () => {
-    render(<KanbanBoard {...unreadBoard()} />)
+    const view = render(<KanbanBoard {...unreadBoard()} />)
     const rail = screen.getByRole('region', { name: 'Catch up on finished agents' })
     const items = [...rail.querySelectorAll<HTMLElement>('.dsk-catchup-card')]
-    expect(items.map(item => item.dataset.cardId)).toEqual(['newer', 'older'])
+    expect(items.map(item => item.dataset.catchupId)).toEqual(['newer', 'older'])
     expect(items[0]?.textContent).toContain('Harness · headless · deepseek/chat')
-    expect(screen.getByText('2 unreviewed')).toBeTruthy()
+    expect(within(rail).getByText('Unreviewed: 2')).toBeTruthy()
+    // Arrivals are announced from a live region that always exists on the board.
+    expect(view.container.querySelector('.dsk-sr-only')?.textContent).toBe('Unreviewed: 2')
+    // The button name is the visible row, so time, agent and counts reach a screen reader.
+    const name = screen.getByRole('button', { name: /newer.*Harness · headless · deepseek\/chat.*Finished/ })
+    expect(name).toBeTruthy()
   })
 
   it('opens the conversation behind a row, which is what clears the reminder', () => {
     const board = unreadBoard()
     render(<KanbanBoard {...board} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open older' }))
+    fireEvent.click(document.querySelector<HTMLElement>('[data-catchup-id="older"]')!)
     expect(board.openTask).toHaveBeenCalledWith('older')
+  })
+
+  it('shows the prompt time when no stop was observed instead of a blank timestamp', () => {
+    render(<KanbanBoard {...unreadBoard({ useCompletions: (select: (snapshot: Record<string, unknown>) => unknown) => select({}) })} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.textContent).toContain('Last prompt')
   })
 
   it('collapses on request and reports rows beyond the rendered page', () => {
@@ -114,10 +126,11 @@ describe('catch-up rail', () => {
       ),
     })} />)
     expect(screen.getAllByRole('listitem')).toHaveLength(8)
-    expect(screen.getByText('+3 more')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 11' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(11)
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
-    expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')).toBe('false')
   })
 })
 
@@ -135,7 +148,7 @@ describe('card completion copy', () => {
       settings={DEFAULT_SETTINGS}
       props={props}
     />)
-    expect(finished.container.textContent).toContain('Finished · review')
+    expect(finished.container.textContent).toContain('Unreviewed')
     expect(finished.container.textContent).toContain('Finished 3h ago')
     expect(finished.container.textContent).not.toContain('Last prompt')
     finished.unmount()

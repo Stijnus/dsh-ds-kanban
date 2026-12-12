@@ -423,7 +423,7 @@ The suite covers projection and column precedence, filtering and sorting, statis
 
 ### Releases
 
-Development happens on `main`. Releases are tagged `vX.Y.Z`; the `release.yml` workflow runs the checks, packs the tarball, attaches it to the GitHub Release, and publishes the same version to npm through trusted publishing with a SLSA provenance attestation. This requires the `NPM_PUBLISH` repository variable and the npm trusted-publisher configuration for `release.yml` to stay in place. The `ci.yml` workflow runs typecheck, build, test, and a pack smoke test on pushes and pull requests.
+Development happens on `main`. Releases are tagged `vX.Y.Z`; the `release.yml` workflow runs the checks, packs the tarball, attaches it to the GitHub Release, and publishes the same version to npm through trusted publishing with a SLSA provenance attestation. This requires the `NPM_PUBLISH` repository variable and the npm trusted-publisher configuration for `release.yml` to stay in place. The `ci.yml` workflow runs typecheck, build, test, and a pack smoke test on pushes and pull requests. Both workflows use the Node 24 action releases, so self-hosted Actions runners must be `2.327.1` or newer; GitHub-hosted runners already meet that floor.
 
 When adapting to a newer Harness release, update the `@deepseek-ai/dsh-*` development dependencies to the target snapshot, re-run typecheck/build/test, exercise the board live, and release the result as a new version.
 

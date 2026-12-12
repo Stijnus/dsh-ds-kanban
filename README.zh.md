@@ -423,7 +423,7 @@ cordis.patch.yml          Bundle patch：插入 Host 插件行
 
 ### 发布
 
-开发在 `main` 分支进行。发布以 `vX.Y.Z` tag 标记；`release.yml` 运行检查、打包 tarball、附加到 GitHub Release，并通过 trusted publishing 将同一版本发布到 npm，附带 SLSA provenance 证明。这要求保留 `NPM_PUBLISH` 仓库变量以及 `release.yml` 的 npm trusted publisher 配置。`ci.yml` 在推送和 Pull Request 上运行 typecheck、build、test 和打包冒烟测试。
+开发在 `main` 分支进行。发布以 `vX.Y.Z` tag 标记；`release.yml` 运行检查、打包 tarball、附加到 GitHub Release，并通过 trusted publishing 将同一版本发布到 npm，附带 SLSA provenance 证明。这要求保留 `NPM_PUBLISH` 仓库变量以及 `release.yml` 的 npm trusted publisher 配置。`ci.yml` 在推送和 Pull Request 上运行 typecheck、build、test 和打包冒烟测试。两个工作流都使用 Node 24 版本的 Actions，因此自托管 Actions Runner 必须为 `2.327.1` 或更高版本；GitHub 托管 Runner 已满足该要求。
 
 适配更新的 Harness 版本时，把 `@deepseek-ai/dsh-*` 开发依赖更新到目标快照，重新运行 typecheck/build/test，实机验证看板，并把结果作为新版本发布。
 

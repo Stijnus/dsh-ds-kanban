@@ -178,6 +178,16 @@ describe('board projection', () => {
     expect(visible(cards, { presetModel: 'deepseek' })).toEqual(['c'])
     expect(visible(cards, { activeOnly: true })).toEqual(['b', 'a'])
   })
+
+  it('keeps never-started cards by default and hides them on request', () => {
+    const cards: BoardCard[] = [
+      { id: 'never', title: 'Never', workspaceId: 'one', column: 'inbox', archived: false, running: false, waiting: false, updatedAt: 10, blank: true },
+      { id: 'started', title: 'Started', workspaceId: 'one', column: 'idle', archived: false, running: false, waiting: false, updatedAt: 20, blank: false },
+    ]
+    expect(visible(cards)).toEqual(['started', 'never'])
+    expect(visible(cards, { hideBlank: true })).toEqual(['started'])
+    expect(visible(cards, { hideBlank: true, status: 'inbox' })).toEqual([])
+  })
 })
 
 describe('finished-agent catch-up', () => {

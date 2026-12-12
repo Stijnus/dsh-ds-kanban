@@ -2,6 +2,12 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.1 — 2026-12-12
+
+### Added
+
+- **Hide tasks that never started** in View options (`hideBlank`, default `false`) removes blank Sessions — no prompt, steps, or tokens — from Inbox, Ready, and every other column, so abandoned shells stop cluttering the board. Preferences stored before the field existed decode with the filter off instead of resetting every other preference.
+
 ## 0.4.0 — 2026-12-12
 
 ### Added

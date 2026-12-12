@@ -201,7 +201,9 @@ dsh plugin --profile <profile> remove dsh-ds-kanban
 - **搜索** 匹配任务 ID、标题、工作区标题、工作目录、预设、Provider 和模型；不区分大小写。
 - **工作区** 把看板限制在一个工作区。
 - **状态** 可显示全部状态、单一列或 **需要处理**。选择单一列会以可读宽度聚焦该列并隐藏其它列；**需要处理** 保留完整网格但只显示需要处理的卡片。选择 **全部状态** 可恢复未筛选的完整网格。
-- **视图选项** 包含其余控件：预设或模型、排序、密度、时间戳格式、**仅活动任务**（运行中、等待中或阻塞）、**包括已归档**，以及 **按工作区分组**。
+- **视图选项** 包含其余控件：预设或模型、排序、密度、时间戳格式、**仅活动任务**（运行中、等待中或阻塞）、**包括已归档**、**隐藏未开始的任务**，以及 **按工作区分组**。
+
+任务在首次提示之前属于*空白*状态：没有步骤也没有 Token；如果没有目标或排队消息，它会停在收件箱或就绪列。**隐藏未开始的任务** 会从所有列中移除这些卡片，适合只监督已有内容会话的场景。该选项默认关闭，因为收件箱列依赖这些卡片。
 
 排序方式：
 
@@ -293,6 +295,7 @@ Harness 未提供时省略可选字段。JSON 为 `{ "version": 1, "exportedAt":
 | `manual` | 在收件箱与就绪之间拖放 | 会话 id → `inbox` \| `ready` 的记录 | `{}` | 空白会话的手动放置。自动状态会覆盖它。 |
 | `activeOnly` | 视图选项 → 仅活动任务 | `true` / `false` | `false` | 只保留运行中、等待中和阻塞或失败的卡片。 |
 | `includeArchived` | 视图选项 → 包括已归档 | `true` / `false` | `false` | 显示已归档会话及其徽标。 |
+| `hideBlank` | 视图选项 → 隐藏未开始的任务 | `true` / `false` | `false` | 从所有列隐藏空白会话（尚无提示、步骤或 Token）。 |
 | `groupByWorkspace` | 视图选项 → 按工作区分组 | `true` / `false` | `false` | 按工作区渲染分组区块；筛选先于分组。 |
 | `sort` | 视图选项 → 排序 | `recent`、`oldest`、`title`、`tokens`、`risk` | `recent` | 每组内的卡片顺序。 |
 | `density` | 视图选项 → 密度 | `compact`、`comfortable` | `comfortable` | 卡片与列间距。 |
@@ -310,7 +313,7 @@ Harness 未提供时省略可选字段。JSON 为 `{ "version": 1, "exportedAt":
 const key = 'dsh-kanban:settings'
 const defaults = {
   version: 1, manual: {}, workspace: '', status: '', presetModel: '',
-  activeOnly: false, includeArchived: false, groupByWorkspace: false,
+  activeOnly: false, includeArchived: false, hideBlank: false, groupByWorkspace: false,
   sort: 'recent', density: 'comfortable', timeMode: 'relative',
   contextWarningPercent: 80,
 }
@@ -331,6 +334,7 @@ location.reload()
   "presetModel": "",
   "activeOnly": false,
   "includeArchived": false,
+  "hideBlank": false,
   "groupByWorkspace": false,
   "sort": "recent",
   "density": "comfortable",
@@ -432,7 +436,7 @@ cordis.patch.yml          Bundle patch：插入 Host 插件行
 | 刷新或重启后偏好重置 | 浏览器存储被阻止，或 Harness UI 的 origin/端口与之前不同。 | 存储被阻止时看板会显示仅内存警告。允许 Harness 源使用 `localStorage`，或从之前使用的相同 URL 打开看板。 |
 | **连接已断开——正在显示最后收到的任务状态。** | Harness 连接断开。 | 连接循环重连期间看板保留最后快照；恢复后选择 **刷新任务**。 |
 | 筛选、归档、取消、复制或刷新失败 | 连接断开或操作被拒绝。 | 查看内联错误横幅，恢复连接后重试。 |
-| 任务看起来缺失 | 筛选、工作区选择、**仅活动任务** 或 **包括已归档** 隐藏了它们。 | 清除筛选，并选择 **全部状态** / **所有工作区**。 |
+| 任务看起来缺失 | 筛选、工作区选择、**仅活动任务**、**包括已归档** 或 **隐藏未开始的任务** 隐藏了它们。 | 清除筛选，选择 **全部状态** / **所有工作区**，并关闭隐藏选项。 |
 | 某列显示的卡片少于实际数量 | 列按 60 张分页。 | 使用 **显示更多**；筛选和统计已覆盖全部匹配卡片。 |
 | 指标或操作缺失 | Harness 未公开该数据或操作。 | 参见[限制与不可用数据](#限制与不可用数据)。不支持的值会被省略，绝不合成。 |
 | 新建任务报错但出现了任务 | 会话创建成功，后续步骤失败。 | 打开已创建会话，在其中完成预设、标题或提示词设置。 |

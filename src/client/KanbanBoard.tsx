@@ -553,6 +553,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
         <label><span>{props.t('filters.time')}</span><select value={settings.timeMode} onChange={event => { set('timeMode', event.target.value as TimeMode) }}>{TIME_MODES.map(value => <option key={value} value={value}>{props.t(`time.${value}`)}</option>)}</select></label>
         <label className="dsk-check"><input type="checkbox" checked={settings.activeOnly} onChange={event => { set('activeOnly', event.target.checked) }} />{props.t('filters.activeOnly')}</label>
         <label className="dsk-check"><input type="checkbox" checked={settings.includeArchived} onChange={event => { set('includeArchived', event.target.checked) }} />{props.t('filters.includeArchived')}</label>
+        <label className="dsk-check"><input type="checkbox" checked={settings.hideBlank} onChange={event => { set('hideBlank', event.target.checked) }} />{props.t('filters.hideBlank')}</label>
         <label className="dsk-check"><input type="checkbox" checked={settings.groupByWorkspace} onChange={event => { set('groupByWorkspace', event.target.checked) }} />{props.t('filters.groupWorkspace')}</label>
         </div></details>
       </section>

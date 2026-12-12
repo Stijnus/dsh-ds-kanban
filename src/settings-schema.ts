@@ -13,6 +13,7 @@ export const KanbanSettingsSchema = z.object({
   presetModel: z.string().default(''),
   activeOnly: z.boolean().default(false),
   includeArchived: z.boolean().default(false),
+  hideBlank: z.boolean().default(false),
   groupByWorkspace: z.boolean().default(false),
   sort: z.union([...SORT_ORDERS]).default('recent'),
   density: z.union([...DENSITIES]).default('comfortable'),

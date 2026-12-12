@@ -3,9 +3,15 @@ import { DEFAULT_SETTINGS, SETTINGS_VERSION, decodeSettings } from '../src/setti
 
 describe('settings decoder', () => {
   it('accepts the exact versioned record', () => {
-    expect(decodeSettings({ ...DEFAULT_SETTINGS, manual: { task: 'ready' } })).toEqual({
-      ...DEFAULT_SETTINGS, manual: { task: 'ready' },
+    expect(decodeSettings({ ...DEFAULT_SETTINGS, manual: { task: 'ready' }, hideBlank: true })).toEqual({
+      ...DEFAULT_SETTINGS, manual: { task: 'ready' }, hideBlank: true,
     })
+  })
+
+  it('reads a record written before hideBlank existed as keeping blank tasks', () => {
+    const legacy: Record<string, unknown> = { ...DEFAULT_SETTINGS }
+    delete legacy.hideBlank
+    expect(decodeSettings(legacy)).toEqual({ ...DEFAULT_SETTINGS, hideBlank: false })
   })
 
   it.each([
@@ -14,6 +20,7 @@ describe('settings decoder', () => {
     { ...DEFAULT_SETTINGS, manual: { task: 'running' } },
     { ...DEFAULT_SETTINGS, contextWarningPercent: 0 },
     { ...DEFAULT_SETTINGS, includeArchived: 'yes' },
+    { ...DEFAULT_SETTINGS, hideBlank: 'yes' },
   ])('refuses malformed or unknown-version state without repairing it', value => {
     expect(decodeSettings(value)).toBeUndefined()
   })

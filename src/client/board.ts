@@ -417,7 +417,8 @@ export function filterCards(cards: readonly BoardCard[], settings: KanbanSetting
       || card.preset === settings.presetModel
       || card.model === settings.presetModel
       || card.provider === settings.presetModel)
-    && (!settings.activeOnly || ['running', 'waiting', 'blocked'].includes(card.column)),
+    && (!settings.activeOnly || ['running', 'waiting', 'blocked'].includes(card.column))
+    && (!settings.hideBlank || !card.blank),
   ).sort((a, b) => compareCards(a, b, settings.sort))
 }
 

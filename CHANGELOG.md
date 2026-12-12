@@ -2,6 +2,12 @@
 
 All notable changes to this plugin are documented in this file.
 
+## Unreleased
+
+### Changed
+
+- CI and release workflows use the Node 24 action releases — `checkout@v5`, `setup-node@v5`, `pnpm/action-setup@v5`, `upload-artifact@v6`, and `download-artifact@v7` — clearing the runner's Node 20 deprecation annotations. Self-hosted Actions runners must be `2.327.1` or newer; GitHub-hosted runners already are.
+
 ## 0.4.1 — 2026-12-12
 
 ### Added

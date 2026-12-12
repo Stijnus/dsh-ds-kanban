@@ -2,7 +2,7 @@
 
 All notable changes to this plugin are documented in this file.
 
-## Unreleased
+## 0.4.2 — 2026-12-12
 
 ### Changed
 

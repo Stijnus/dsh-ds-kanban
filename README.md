@@ -201,7 +201,9 @@ The reminder and the elapsed times are observations, not durable history: a stop
 - **Search** matches task ID, title, workspace title, working directory, preset, provider, and model. Matching is case-insensitive.
 - **Workspace** limits the board to one workspace.
 - **Status** can show all statuses, a single column, or **Needs attention**. Selecting a single column focuses it at a readable width and hides the others; **Needs attention** keeps the full grid filtered to attention cards. Choose **All statuses** to restore the unfiltered grid.
-- **View options** contains the remaining controls: preset or model, sort order, density, timestamp format, **Active only** (running, waiting, or blocked), **Include archived**, and **Group by workspace**.
+- **View options** contains the remaining controls: preset or model, sort order, density, timestamp format, **Active only** (running, waiting, or blocked), **Include archived**, **Hide tasks that never started**, and **Group by workspace**.
+
+A task is *blank* until its first prompt: it has no steps and no tokens, and without a goal or queued work it waits in Inbox or Ready. **Hide tasks that never started** drops those cards from every column, which is useful once you only supervise sessions that already have content. It is off by default because the Inbox lane depends on them.
 
 Sort orders:
 
@@ -293,6 +295,7 @@ Most settings are edited directly in the board. Values below are exactly what th
 | `manual` | Drag and drop between Inbox and Ready | Record of session id → `inbox` \| `ready` | `{}` | Manual placement for blank sessions. Automatic state overrides it. |
 | `activeOnly` | View options → Active only | `true` / `false` | `false` | Keeps only Running, Waiting, and Blocked or failed cards. |
 | `includeArchived` | View options → Include archived | `true` / `false` | `false` | Shows archived sessions with their badge. |
+| `hideBlank` | View options → Hide tasks that never started | `true` / `false` | `false` | Hides blank Sessions — no prompt, steps, or tokens — from every column. |
 | `groupByWorkspace` | View options → Group by workspace | `true` / `false` | `false` | Renders a workspace section per group; filters apply before grouping. |
 | `sort` | View options → Sort | `recent`, `oldest`, `title`, `tokens`, `risk` | `recent` | Card order within each group. |
 | `density` | View options → Density | `compact`, `comfortable` | `comfortable` | Card and column spacing. |
@@ -310,7 +313,7 @@ Open the browser's developer console on the Harness page. To change a value, mer
 const key = 'dsh-kanban:settings'
 const defaults = {
   version: 1, manual: {}, workspace: '', status: '', presetModel: '',
-  activeOnly: false, includeArchived: false, groupByWorkspace: false,
+  activeOnly: false, includeArchived: false, hideBlank: false, groupByWorkspace: false,
   sort: 'recent', density: 'comfortable', timeMode: 'relative',
   contextWarningPercent: 80,
 }
@@ -331,6 +334,7 @@ A complete default record for reference:
   "presetModel": "",
   "activeOnly": false,
   "includeArchived": false,
+  "hideBlank": false,
   "groupByWorkspace": false,
   "sort": "recent",
   "density": "comfortable",
@@ -432,7 +436,7 @@ When adapting to a newer Harness release, update the `@deepseek-ai/dsh-*` develo
 | Preferences reset after a reload or restart | Browser storage is blocked, or the Harness UI is served from a different origin/port than before. | The board shows the memory-only warning when storage is blocked. Allow `localStorage` for the Harness origin, or open the board from the same URL you used previously. |
 | **Disconnected — showing the last received task state.** | The Harness connection dropped. | The board keeps the last snapshots while the connection loop reconnects; select **Refresh tasks** after recovery. |
 | Filters, archive, cancel, copy, or refresh fail | The connection dropped or the operation was rejected. | Read the inline error banner, reconnect, and retry. |
-| Tasks seem missing | Filters, workspace selection, **Active only**, or **Include archived** hide them. | Clear filters and choose **All statuses** / **All workspaces**. |
+| Tasks seem missing | Filters, workspace selection, **Active only**, **Include archived**, or **Hide tasks that never started** hide them. | Clear filters, choose **All statuses** / **All workspaces**, and turn off the hide options. |
 | A column shows fewer cards than exist | Columns page at 60 cards. | Use **Show more**; filters and statistics already cover all matching cards. |
 | A metric or action is missing | Harness does not expose that data or operation. | See [Limitations and unsupported data](#limitations-and-unsupported-data). Unsupported values are omitted, never synthesized. |
 | New task reports an error but a task appeared | Session creation succeeded and a later step failed. | Open the created session and finish setup (preset, title, or prompt) there. |

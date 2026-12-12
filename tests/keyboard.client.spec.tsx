@@ -186,6 +186,39 @@ describe('board controls', () => {
   })
 })
 
+describe('never-started filter', () => {
+  const twoSessions = {
+    phase: 'ready',
+    ids: ['blank', 'real'],
+    byId: {
+      blank: { id: 'blank', displayTitle: 'Blank task', blank: true, running: false, updatedAt: 1, retainedBy: {} },
+      real: { id: 'real', displayTitle: 'Real task', blank: false, running: false, updatedAt: 2, retainedBy: {} },
+    },
+    projectionsBySession: {},
+  }
+  const withSessions = (hideBlank: boolean, setSetting = vi.fn(async () => {})) => boardProps({}, {}, {
+    setSetting,
+    useSessions: (select: (value: unknown) => unknown) => select(twoSessions),
+    useKanbanSettings: (select: (value: unknown) => unknown) =>
+      select({ value: { ...DEFAULT_SETTINGS, hideBlank }, mode: 'memory' }),
+  })
+
+  it('keeps never-started cards by default', () => {
+    render(<KanbanBoard {...withSessions(false)} />)
+    expect(screen.getByText('Blank task')).toBeDefined()
+    expect((screen.getByLabelText('filters.hideBlank') as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('hides never-started cards when enabled and writes the preference', async () => {
+    const setSetting = vi.fn(async () => {})
+    render(<KanbanBoard {...withSessions(true, setSetting)} />)
+    expect(screen.queryByText('Blank task')).toBeNull()
+    expect(screen.getByText('Real task')).toBeDefined()
+    fireEvent.click(screen.getByLabelText('filters.hideBlank'))
+    await waitFor(() => expect(setSetting).toHaveBeenCalledWith('hideBlank', false))
+  })
+})
+
 
 describe('focused board layout', () => {
   it('renders only the selected status column and keeps view options collapsed', () => {

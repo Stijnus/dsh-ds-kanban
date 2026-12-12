@@ -23,6 +23,8 @@ export interface KanbanSettings {
   presetModel: string
   activeOnly: boolean
   includeArchived: boolean
+  /** Hide never-started Sessions instead of showing them in Inbox/Ready. */
+  hideBlank: boolean
   groupByWorkspace: boolean
   sort: SortOrder
   density: Density
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: KanbanSettings = {
   presetModel: '',
   activeOnly: false,
   includeArchived: false,
+  hideBlank: false,
   groupByWorkspace: false,
   sort: 'recent',
   density: 'comfortable',
@@ -67,12 +70,17 @@ export function decodeSettings(value: unknown): KanbanSettings | undefined {
     manual[sessionId] = column
   }
   const contextWarningPercent = value.contextWarningPercent
+  // `hideBlank` was added after version 1 shipped. A record written before it
+  // keeps every other preference and reads as false; any present value must
+  // still be a boolean, so a malformed field is rejected rather than repaired.
+  const hideBlank = value.hideBlank ?? false
   if (
     typeof value.workspace !== 'string'
     || typeof value.status !== 'string'
     || typeof value.presetModel !== 'string'
     || typeof value.activeOnly !== 'boolean'
     || typeof value.includeArchived !== 'boolean'
+    || typeof hideBlank !== 'boolean'
     || typeof value.groupByWorkspace !== 'boolean'
     || !isMember(SORT_ORDERS, value.sort)
     || !isMember(DENSITIES, value.density)
@@ -90,6 +98,7 @@ export function decodeSettings(value: unknown): KanbanSettings | undefined {
     presetModel: value.presetModel,
     activeOnly: value.activeOnly,
     includeArchived: value.includeArchived,
+    hideBlank,
     groupByWorkspace: value.groupByWorkspace,
     sort: value.sort,
     density: value.density,

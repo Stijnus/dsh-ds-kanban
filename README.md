@@ -51,7 +51,7 @@ Install the package into the profile you actually boot. `<profile>` below is tha
 ### Option 1 — npm (recommended)
 
 ```bash
-dsh plugin --profile <profile> add dsh-ds-kanban@0.4.1
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.2
 ```
 
 npm releases are built by GitHub Actions from the tagged commit and published through npm trusted publishing with a SLSA provenance attestation.
@@ -61,13 +61,13 @@ npm releases are built by GitHub Actions from the tagged commit and published th
 Download `dsh-ds-kanban-<version>.tgz` from [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases), then install it from disk:
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.1.tgz
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.2.tgz
 ```
 
 You can also hand pnpm the release URL directly:
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.4.1/dsh-ds-kanban-0.4.1.tgz
+dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.4.2/dsh-ds-kanban-0.4.2.tgz
 ```
 
 The tarball ships the built Host and client bundles, so no build permission is required.
@@ -75,7 +75,7 @@ The tarball ships the built Host and client bundles, so no build permission is r
 ### Option 3 — Pinned git reference
 
 ```bash
-dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.4.1
+dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.4.2
 ```
 
 A git install fetches sources, so pnpm runs the package's `prepare` build. pnpm 11+ blocks that build until it is allowed: copy the package key pnpm prints into the profile's `pnpm-workspace.yaml` under `allowBuilds` (pnpm 10 used the `onlyBuiltDependencies` list), then run the `add` command again. Pin a commit or tag so a later push cannot silently change what runs — and treat the allowance as permission to execute this package's build on your machine.
@@ -110,7 +110,7 @@ If the entry does not appear, check the Host startup output for a failed `dsh-ds
 Repeat the install with the newer version, then restart:
 
 ```bash
-dsh plugin --profile <profile> add dsh-ds-kanban@0.4.1
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.2
 ```
 
 The profile pins the exact npm version, tarball, URL, or git reference, so adding a newer spec replaces the old one.

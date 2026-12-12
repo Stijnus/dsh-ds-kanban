@@ -65,6 +65,19 @@ describe('agent supervision presentation', () => {
     expect(presentation).toMatchSnapshot()
   })
 
+  it('labels blank cards by creation and prompted cards by their last prompt', () => {
+    const cardProps = props()
+    const blank = projectCards(rows({ blank: true, updatedAt: 1 }), workspaces, new Map(), {}, {})[0]!
+    const blankView = render(<TaskCard card={blank} settings={DEFAULT_SETTINGS} props={cardProps} />)
+    const blankFoot = blankView.container.querySelector('.dsk-card-foot > span')?.textContent ?? ''
+    expect(blankFoot).toContain('Created')
+    expect(blankFoot).not.toContain('Last prompt')
+
+    const prompted = projectCards(rows({ updatedAt: 1 }), workspaces, new Map(), {}, {})[0]!
+    const promptedView = render(<TaskCard card={prompted} settings={DEFAULT_SETTINGS} props={cardProps} />)
+    expect(promptedView.container.querySelector('.dsk-card-foot > span')?.textContent).toContain('Last prompt')
+  })
+
   it('opens existing sessions for attention without answering or retaining an obsolete request', () => {
     const cardProps = props()
     const current = (kind: string) => projectCards(rows({ running: true }), workspaces,

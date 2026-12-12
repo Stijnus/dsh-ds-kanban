@@ -2,6 +2,12 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.3 — 2026-12-12
+
+### Fixed
+
+- Blank Inbox and Ready cards label their footer **Created …** instead of **Last prompt …**, which named a prompt that never happened. Nonblank cards still read **Last prompt …** until this client observes a finish.
+
 ## 0.4.2 — 2026-12-12
 
 ### Changed

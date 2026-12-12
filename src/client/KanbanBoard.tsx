@@ -208,7 +208,9 @@ export const TaskCard = memo(function TaskCard({ card, settings, props, now }: C
           ? t('card.workingNow')
           : card.finishedAt !== undefined
             ? t('card.finishedAgo', { time: timeLabel(card.finishedAt, settings, t, now) })
-            : t('card.promptedAgo', { time: timeLabel(card.updatedAt, settings, t, now) })}</span>
+            : card.blank
+              ? t('card.createdAgo', { time: timeLabel(card.updatedAt, settings, t, now) })
+              : t('card.promptedAgo', { time: timeLabel(card.updatedAt, settings, t, now) })}</span>
         <div className="dsk-card-actions">
           <button type="button" aria-label={t('card.copyId')} title={t('card.copyId')} onClick={(event) => {
             event.stopPropagation()

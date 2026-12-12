@@ -192,7 +192,7 @@ With several conversations in flight, an agent that stops while you are reading 
 - **Hide** / **Show** collapses the rail and keeps the unreviewed count in its header.
 - **Recently finished** in the sort menu orders every column by the same finish time.
 
-Cards label their last turn explicitly: **Working now** while a turn runs, **Finished …** for a stop this client watched, and **Last prompt …** otherwise. The durable activity time on a Harness session row is the latest human prompt, not the agent's last work, so the board never presents it as a finish. An **Unreviewed** badge marks the cards the rail lists, and an observed turn also shows its duration, for example **ran 6m**.
+Cards label their last turn explicitly: **Working now** while a turn runs, **Finished …** for a stop this client watched, and **Last prompt …** otherwise. A blank Inbox or Ready card has no prompt to name, so it reads **Created …**. The durable activity time on a Harness session row is the latest human prompt, not the agent's last work, so the board never presents it as a finish. An **Unreviewed** badge marks the cards the rail lists, and an observed turn also shows its duration, for example **ran 6m**.
 
 The reminder and the elapsed times are observations, not durable history: a stop that happened before this client started has no finish time and sorts by prompt time instead.
 

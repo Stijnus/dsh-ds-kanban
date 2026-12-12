@@ -51,7 +51,7 @@ Install the package into the profile you actually boot. `<profile>` below is tha
 ### Option 1 — npm (recommended)
 
 ```bash
-dsh plugin --profile <profile> add dsh-ds-kanban@0.3.5
+dsh plugin --profile <profile> add dsh-ds-kanban@0.4.0
 ```
 
 npm releases are built by GitHub Actions from the tagged commit and published through npm trusted publishing with a SLSA provenance attestation.
@@ -61,13 +61,13 @@ npm releases are built by GitHub Actions from the tagged commit and published th
 Download `dsh-ds-kanban-<version>.tgz` from [GitHub Releases](https://github.com/Stijnus/dsh-ds-kanban/releases), then install it from disk:
 
 ```bash
-dsh plugin --profile <profile> add ./dsh-ds-kanban-0.3.5.tgz
+dsh plugin --profile <profile> add ./dsh-ds-kanban-0.4.0.tgz
 ```
 
 You can also hand pnpm the release URL directly:
 
 ```bash
-dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.3.5/dsh-ds-kanban-0.3.5.tgz
+dsh plugin --profile <profile> add https://github.com/Stijnus/dsh-ds-kanban/releases/download/v0.4.0/dsh-ds-kanban-0.4.0.tgz
 ```
 
 The tarball ships the built Host and client bundles, so no build permission is required.
@@ -75,7 +75,7 @@ The tarball ships the built Host and client bundles, so no build permission is r
 ### Option 3 — Pinned git reference
 
 ```bash
-dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.3.5
+dsh plugin --profile <profile> add github:Stijnus/dsh-ds-kanban#v0.4.0
 ```
 
 A git install fetches sources, so pnpm runs the package's `prepare` build. pnpm 11+ blocks that build until it is allowed: copy the package key pnpm prints into the profile's `pnpm-workspace.yaml` under `allowBuilds` (pnpm 10 used the `onlyBuiltDependencies` list), then run the `add` command again. Pin a commit or tag so a later push cannot silently change what runs — and treat the allowance as permission to execute this package's build on your machine.
@@ -83,6 +83,17 @@ A git install fetches sources, so pnpm runs the package's `prepare` build. pnpm 
 ### Option 4 — Plugins UI (local package)
 
 Extract the release tarball, then use **Plugins → Add plugin** in Harness and select the extracted package directory. This links the local copy rather than downloading a registry package; rebuild and relink after changing it.
+
+### Option 5 — Plugin market index
+
+Both of these format-1 indexes list `dsh-ds-kanban` and can be added in **Plugins → Discover → Index sources**:
+
+```
+https://raw.githubusercontent.com/Stijnus/dsh-ds-kanban/main/market-index.json
+https://raw.githubusercontent.com/Stijnus/dsh-composer-predictions/main/market-index.json
+```
+
+The first is this repository's own focused index; the second is the aggregate of every Stijnus plugin.
 
 All channels install the same bundle; choose whichever matches how you distribute plugins in your profile.
 

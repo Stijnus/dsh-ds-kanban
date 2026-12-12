@@ -5,6 +5,7 @@ import type {} from '@deepseek-ai/dsh-agent-preset-registry/types'
 import type {} from '@deepseek-ai/dsh-session-stats/client'
 import type {} from '@deepseek-ai/dsh-token-meter/client'
 import type { GoalProjection } from '@deepseek-ai/dsh-goal/client'
+import type { CompletionSnapshot } from './completion.ts'
 import type { KanbanSettings, ManualColumn, SortOrder } from '../settings.ts'
 
 export const BOARD_COLUMNS = ['inbox', 'ready', 'running', 'waiting', 'blocked', 'idle', 'done'] as const
@@ -23,6 +24,12 @@ export type RuntimeSnapshot = Readonly<Record<string, RuntimeSessionState>>
 /** One card projected for display. Undefined optional facts stay hidden. */
 export interface SessionStatusEntry {
   readonly pendingInteraction?: { readonly kind?: string } | undefined
+  /**
+   * Shell-owned reminder that an agent stopped outside the main conversation
+   * view. The shell raises it on the stop and clears it once the operator opens
+   * that conversation, so the board never infers "reviewed" itself.
+   */
+  readonly completionUnread?: boolean | undefined
 }
 
 /** Live per-Session status map exposed by the slots' `useSessionStatus` hook. */
@@ -59,6 +66,7 @@ export interface BoardCard {
   /** Durable objective state; does not indicate live continuation eligibility. */
   readonly goal?: GoalProjection
   readonly queueLength?: number
+  /** Latest human prompt time on the durable log; not the agent's last work time. */
   readonly updatedAt: number
   readonly blank: boolean
   readonly preset?: string
@@ -67,6 +75,14 @@ export interface BoardCard {
   readonly steps?: number
   readonly totalTokens?: number
   readonly contextPercent?: number
+  /** Agent stopped outside the main view and the operator has not opened it since. */
+  readonly unread?: boolean
+  /** Client-observed stop time of the latest turn; absent when this client never saw it. */
+  readonly finishedAt?: number
+  /** Client-observed start time of that turn, for a duration label. */
+  readonly startedAt?: number
+  /** Direct subagents the Session's catalog lists, so a card shows delegated work. */
+  readonly childCount?: number
 }
 
 export type ContextTone = 'ok' | 'warn' | 'critical'
@@ -155,9 +171,10 @@ function cardColumn(
  * Project every authoritative Session list row into a board card.
  * @param sessions - live Client Session list.
  * @param workspaces - live Workspace and archive projection.
- * @param pending - effective user interaction per Session.
+ * @param status - effective user interaction per Session.
  * @param runtime - live Session-face facts unavailable on list summaries.
  * @param manual - plugin-owned Inbox/Ready placement for otherwise blank Sessions.
+ * @param completions - client-observed turn boundaries, empty when none were observed.
  * @returns cards in Session list order.
  */
 export function projectCards(
@@ -166,6 +183,7 @@ export function projectCards(
   status: SessionStatusSnapshot,
   runtime: RuntimeSnapshot,
   manual: Readonly<Record<string, ManualColumn>>,
+  completions: CompletionSnapshot = {},
 ): BoardCard[] {
   const bySession = workspaceIndex(workspaces.items)
   const archived = new Set<string>(workspaces.archivedSessionIds)
@@ -182,8 +200,13 @@ export function projectCards(
       ? undefined
       : usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens
     const context = contextPercent(sessions, summary)
-    const interaction = status.get(id)?.pendingInteraction
+    const entry = status.get(id)
+    const interaction = entry?.pendingInteraction
     const isWaiting = interaction !== undefined
+    const completion = completions[id]
+    // 0.2.x carries direct children as a catalog array; a 0.1.2-alpha host omits it.
+    const catalog = (summary.projectionValues as unknown as { subagentCatalog?: unknown } | undefined)?.subagentCatalog
+    const childCount = Array.isArray(catalog) ? catalog.length : undefined
     return [{
       id,
       title: summary.displayTitle,
@@ -206,6 +229,10 @@ export function projectCards(
       ...(stats === undefined ? {} : { steps: stats.steps }),
       ...(totalTokens === undefined ? {} : { totalTokens }),
       ...(context === undefined ? {} : { contextPercent: context }),
+      ...(entry?.completionUnread === true ? { unread: true } : {}),
+      ...(completion?.finishedAt === undefined ? {} : { finishedAt: completion.finishedAt }),
+      ...(completion?.startedAt === undefined ? {} : { startedAt: completion.startedAt }),
+      ...(childCount === undefined || childCount === 0 ? {} : { childCount }),
     }]
   })
 }
@@ -263,6 +290,39 @@ export function isAttention(card: BoardCard, contextWarningPercent: number): boo
   return attentionReason(card, contextWarningPercent) !== undefined
 }
 
+/** Unreviewed completions the catch-up rail renders at once. */
+export const CATCH_UP_LIMIT = 8
+
+/** A finished agent whose conversation the operator has not opened since. */
+export function isCatchUp(card: BoardCard): boolean {
+  return card.unread === true && !card.archived
+}
+
+/**
+ * Count unreviewed completions across the scoped cards.
+ * @param cards - cards in the operator's workspace scope.
+ * @returns how many agents finished and were not reviewed.
+ */
+export function unreadCount(cards: readonly BoardCard[]): number {
+  return cards.reduce((total, card) => total + (isCatchUp(card) ? 1 : 0), 0)
+}
+
+/**
+ * Order unreviewed completions for the catch-up rail, newest finish first.
+ * The ordering prefers an observed stop time and falls back to the prompt time
+ * for a Session whose stop this client did not see.
+ * @param cards - cards in the operator's workspace scope.
+ * @param limit - maximum rows the rail renders.
+ * @returns the bounded rail rows, most recently finished first.
+ */
+export function catchUpCards(cards: readonly BoardCard[], limit: number = CATCH_UP_LIMIT): BoardCard[] {
+  return cards
+    .filter(isCatchUp)
+    .sort((a, b) => (b.finishedAt ?? b.updatedAt) - (a.finishedAt ?? a.updatedAt)
+      || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+    .slice(0, Math.max(0, limit))
+}
+
 /** Minutes a card in the Running column may go without activity before it looks stalled. */
 export const STALE_RUNNING_MINUTES = 10
 
@@ -305,6 +365,11 @@ function compareCards(a: BoardCard, b: BoardCard, sort: SortOrder): number {
     case 'tokens': return (b.totalTokens ?? -1) - (a.totalTokens ?? -1) || b.updatedAt - a.updatedAt
     case 'risk': return (b.contextPercent ?? -1) - (a.contextPercent ?? -1) || a.updatedAt - b.updatedAt
     case 'recent': return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
+    // Observed finishes first; a Session this client never saw stop falls back
+    // to its prompt time instead of posing as a recent finish.
+    case 'finished':
+      return (b.finishedAt ?? b.updatedAt) - (a.finishedAt ?? a.updatedAt)
+        || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
     default: return assertNever(sort)
   }
 }

@@ -18,6 +18,7 @@ import { KanbanBoard } from './KanbanBoard.tsx'
 import { PanelIcon } from './PanelIcon.tsx'
 import { en, zh, type KanbanKey } from './locales.ts'
 import { createRuntimeSource } from './runtime.ts'
+import { createCompletionSource } from './completion.ts'
 import { createKanbanViewStore } from './store.ts'
 import { createKanbanSettingsScope } from './local-settings.ts'
 import { styles } from './styles.ts'
@@ -50,11 +51,13 @@ export function apply(ctx: Context): void {
   const settings = createKanbanSettingsScope()
   const remote = ctx.remote
   const runtime = createRuntimeSource(sessions)
+  const completions = createCompletionSource(sessions.list)
   const viewStore = createKanbanViewStore()
   type ViewActions = BoundActions<typeof viewStore>
   const creator = new TaskCreator({ sessions, agentPresets: remote.agentPresets, openSession: target => uiWorkspace.openSession(target) })
 
   ctx.effect(() => () => { runtime.dispose() }, 'ds-kanban: runtime subscriptions')
+  ctx.effect(() => () => { completions.dispose() }, 'ds-kanban: completion journal')
   ctx.effect(() => ctx.locale.register('dsKanban', { en, zh }), 'ds-kanban: dictionaries')
   const t = ctx.locale.bind('dsKanban')
   ctx.effect(() => {
@@ -78,6 +81,7 @@ export function apply(ctx: Context): void {
     return {
       hooks: {
         runtime,
+        completions,
         connectionGeneration: connection.generation,
         kanbanSettings: settings,
       },

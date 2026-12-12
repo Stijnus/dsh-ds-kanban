@@ -54,6 +54,7 @@ function boardProps(
       select({ items: [], archivedSessionIds: [] }),
     useSessionStatus: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map()),
     useRuntime: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
+    useCompletions: (select: (snapshot: Record<string, unknown>) => unknown) => select({}),
     useConnectionGeneration: (select: (snapshot: number) => unknown) => select(1),
     actions: {
       close: vi.fn(), setNewTaskOpen: vi.fn(),

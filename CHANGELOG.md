@@ -2,6 +2,23 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.0 — 2026-12-12
+
+### Added
+
+- A **Catch up on finished agents** rail above the columns lists every conversation whose agent stopped while it was not the open conversation, newest finish first, with its workspace, the preset and model that worked it, its direct-subagent count, and the last turn's duration. Selecting a row opens that conversation, which is what clears the reminder.
+- A plugin-scoped observation journal records when each Session stopped and started from the Session list's authoritative `running` flag, so the board can order finishes and show turn durations that Harness publishes no timestamp for. It never fabricates a boundary it did not witness and is discarded with the plugin scope.
+- **Recently finished** sort order, which orders every column by observed finish time and falls back to prompt time.
+
+### Fixed
+
+- Card timestamps no longer call the last human prompt "last activity". A card now reads **Working now**, **Finished …** for an observed stop, or **Last prompt …** otherwise, and a **Finished · review** badge marks the unread completions the rail lists.
+- An observed turn duration appears on the card and in the rail when both bounds are known.
+
+### Documentation
+
+- README, README.zh, and ARCHITECTURE describe the catch-up rail, the observed-versus-durable timestamp distinction, and the new sort order.
+
 ## 0.3.5 — 2026-12-06
 
 ### Changed

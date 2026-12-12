@@ -9,6 +9,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { KanbanSettings, ManualColumn } from '../settings.ts'
+import type { CompletionSnapshot } from './completion.ts'
 import type { RuntimeSnapshot } from './board.ts'
 import type { NewTaskInput, PresetOption } from './actions.ts'
 import type { createKanbanViewStore } from './store.ts'
@@ -33,6 +34,7 @@ export interface SessionNavigator {
 
 export type KanbanHooks = {
   runtime: HostObservable<RuntimeSnapshot>
+  completions: HostObservable<CompletionSnapshot>
   connectionGeneration: ConnectionGenerationState
   kanbanSettings: KanbanSettingsScope
 }

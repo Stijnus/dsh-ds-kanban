@@ -11,6 +11,7 @@ DS Kanban turns your DeepSeek Harness sessions into a live operations board. It 
 
 - Seven live columns: Inbox, Ready, Running, Waiting, Blocked or failed, Idle, Goal complete.
 - Live statistics, full-text search, workspace/status/preset filters, workspace grouping, density and timestamp controls.
+- A catch-up rail that names every finished agent you have not opened yet, newest first, with its workspace, agent, subagent count, and turn duration.
 - An attention count on the sidebar icon for tasks that wait on you, fail, block, or approach their context limit.
 - Durable goal and subagent visibility without opening transcripts.
 - Create tasks, open sessions, stop a turn, archive, copy task IDs, and export JSON or CSV.
@@ -149,7 +150,7 @@ Automatic state always wins over manual placement. A stopped turn or the sidebar
 
 ### Cards and actions
 
-A card shows its title and status, workspace (or working directory / task ID), badges for archived state, queued messages, preset, next model, step and token counts, and context usage. When Harness publishes them, a goal block shows the objective, phase, rounds used against the cap, and any blocker reason.
+A card shows its title and status, workspace (or working directory / task ID), badges for archived state, queued messages, preset, next model, step and token counts, context usage, and — when the agent stopped outside the open conversation — a finished-and-unreviewed mark. When Harness publishes them, a goal block shows the objective, phase, rounds used against the cap, and any blocker reason.
 
 | Action | How |
 | --- | --- |
@@ -161,6 +162,26 @@ A card shows its title and status, workspace (or working directory / task ID), b
 | Export | **Export JSON** or **Export CSV** in the toolbar. |
 
 A running card that has not reported activity for **10 minutes** gets a stale warning. The threshold is fixed projection policy, not a stored preference. Attention buttons only navigate to the session; approvals and answers stay with the Harness interaction that owns them.
+
+### Catching up on finished agents
+
+With several conversations in flight, an agent that stops while you are reading another conversation is the easiest thing to lose. The board keeps a **Catch up on finished agents** rail above the columns: one row per conversation whose agent stopped while it was not the open conversation, newest finish first.
+
+| Row fact | Source |
+| --- | --- |
+| Conversation title and workspace | Session list and Workspace projection |
+| Agent: preset, then provider/model | Agent-preset and model-selection projections |
+| Subagent count | The Session's published subagent catalog |
+| Finish time and turn duration | Observed by this client from the Session list's running flag |
+
+- The rail covers the whole workspace scope, so a **Status** or search filter cannot hide a finish you have not seen.
+- Selecting a row opens that conversation. Opening it is what clears the reminder; the board only reports the reminder Harness already tracks.
+- **Hide** / **Show** collapses the rail and keeps the unreviewed count in its header.
+- **Recently finished** in the sort menu orders every column by the same finish time.
+
+Cards label their last turn explicitly: **Working now** while a turn runs, **Finished …** for a stop this client watched, and **Last prompt …** otherwise. The durable activity time on a Harness session row is the latest human prompt, not the agent's last work, so the board never presents it as a finish. A **Finished · review** badge marks the cards the rail lists, and an observed turn also shows its duration, for example **ran 6m**.
+
+The reminder and the elapsed times are observations, not durable history: a stop that happened before this client started has no finish time and sorts by prompt time instead.
 
 ### Filtering, sorting, and statistics
 
@@ -174,6 +195,7 @@ Sort orders:
 | Order | Behaviour |
 | --- | --- |
 | Recent activity | Newest activity first (default). |
+| Recently finished | Latest observed finish first; tasks without an observed finish fall back to their prompt time. |
 | Oldest activity | Oldest activity first. |
 | Title | Alphabetical by title. |
 | Token usage | Most tokens first; tasks without usage data sort last. |
@@ -350,6 +372,7 @@ src/
     ├── KanbanBoard.tsx   Board page, cards, columns, filters, New task dialog
     ├── board.ts          Pure projection, filtering, sorting, statistics
     ├── runtime.ts        Per-session lifecycle subscriptions
+    ├── completion.ts    Observed turn boundaries for catch-up and durations
     ├── local-settings.ts Browser-local settings scope
     ├── AgentTree.tsx     Collapsed totals and expandable hierarchy
     ├── AgentList.tsx     Subagent rows and navigation
@@ -413,6 +436,7 @@ See [`SECURITY.md`](SECURITY.md) for the full threat and data summary.
 
 - **Harness API gaps.** The current client APIs do not expose authoritative cost, task start/runtime history, durable completion timestamps, tool-call totals, Git branch/worktree, changed-file counts, short final-result summaries, pin/unpin, or unarchive. DS Kanban therefore offers no cost or runtime sort and omits those metrics rather than synthesizing them.
 - **Completion count.** The completed statistic counts Goal complete cards under the active filters; it is not a daily completion count.
+- **Observed completion times.** Harness exposes no durable "agent finished at" timestamp. The catch-up rail's order, elapsed times, and turn durations are observations of this client while it runs: they are not stored, do not survive a restart, and never claim a finish the client did not see.
 - **Archive is one-way** in the supported client API. Archived tasks stay visible only with **Include archived**.
 - **Top-level scope.** The board projects top-level sessions. Child agent rows are excluded from filters, totals, and exports.
 - **Direct subagents only on 0.2.x.** Current Harness publishes direct child catalogs, so deeper ancestry is not shown.

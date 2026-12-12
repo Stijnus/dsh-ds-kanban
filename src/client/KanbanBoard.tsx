@@ -9,7 +9,7 @@ import {
 } from './icons.tsx'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { BOARD_COLUMNS, aggregateStats, attentionReason, contextTone, createCardProjector, dropColumn, errorText, filterCards, groupCards, staleMinutes, type BoardCard, type BoardColumn } from './board.ts'
+import { BOARD_COLUMNS, aggregateStats, attentionReason, catchUpCards, contextTone, createCardProjector, dropColumn, errorText, filterCards, groupCards, staleMinutes, unreadCount, type BoardCard, type BoardColumn } from './board.ts'
 import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps, PresetOption } from './contracts.ts'
 import { workspaceId } from './contracts.ts'
@@ -38,6 +38,37 @@ function relativeTime(time: number, t: KanbanBoardProps['t']): string {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return t('time.hoursAgo', { count: hours })
   return t('time.daysAgo', { count: Math.floor(hours / 24) })
+}
+
+/** Format one instant under the operator's relative/absolute preference. */
+function timeLabel(time: number, settings: KanbanSettings, t: KanbanBoardProps['t']): string {
+  return settings.timeMode === 'absolute' ? new Date(time).toLocaleString() : relativeTime(time, t)
+}
+
+/** Humanize an observed turn duration, or undefined when both bounds are unknown. */
+function durationLabel(
+  startedAt: number | undefined,
+  finishedAt: number | undefined,
+  t: KanbanBoardProps['t'],
+): string | undefined {
+  if (startedAt === undefined || finishedAt === undefined || finishedAt < startedAt) return undefined
+  const seconds = Math.max(0, Math.round((finishedAt - startedAt) / 1000))
+  if (seconds < 60) return t('time.durationSeconds', { count: seconds })
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return t('time.durationMinutes', { count: minutes })
+  return t('time.durationHours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+}
+
+/**
+ * Describe the agent that worked a card: its preset and the route it will use
+ * next. Both are projections the card already carries, so the label never
+ * claims an identity the Host did not publish.
+ */
+function agentLabel(card: BoardCard): string {
+  const route = card.provider !== undefined && card.model !== undefined
+    ? `${card.provider}/${card.model}`
+    : card.model
+  return [card.preset, route].filter((value): value is string => value !== undefined).join(' · ')
 }
 
 function saveFile(name: string, type: string, content: string): void {
@@ -70,6 +101,7 @@ export const TaskCard = memo(function TaskCard({ card, settings, props }: CardPr
   const { t } = props
   const attention = attentionReason(card, settings.contextWarningPercent)
   const stale = staleMinutes(card)
+  const turnDuration = durationLabel(card.startedAt, card.finishedAt, t)
   const reportFailure = (cause: unknown): void => {
     props.actions.setError(errorText(cause))
   }
@@ -107,12 +139,15 @@ export const TaskCard = memo(function TaskCard({ card, settings, props }: CardPr
         {card.workspace ?? card.cwd ?? card.id}
       </div>
       <div className="dsk-card-badges">
+        {card.unread === true && <span data-finished="true">{t('card.finishedUnread')}</span>}
         {stale !== undefined && <span data-warning="true">{t('card.stale', { minutes: stale })}</span>}
         {card.archived && <span>{t('archived')}</span>}
         {card.queueLength !== undefined && card.queueLength > 0 && <span>{t('card.queued', { count: card.queueLength })}</span>}
         {card.preset !== undefined && <span>{card.preset}</span>}
         {card.provider !== undefined && card.model !== undefined && <span>{t('agents.nextModel', { model: `${card.provider}/${card.model}` })}</span>}
         {card.steps !== undefined && <span>{t('card.steps', { count: card.steps })}</span>}
+        {card.childCount !== undefined && <span>{t('catchup.subagents', { count: card.childCount })}</span>}
+        {turnDuration !== undefined && <span>{t('card.turnDuration', { duration: turnDuration })}</span>}
         {card.totalTokens !== undefined && <span>{t('card.tokens', { count: compactNumber(card.totalTokens) })}</span>}
         {card.contextPercent !== undefined && (
           <span data-warning={card.contextPercent >= settings.contextWarningPercent || undefined}>
@@ -146,11 +181,13 @@ export const TaskCard = memo(function TaskCard({ card, settings, props }: CardPr
       }}>{t(`attention.${attention}`)}</button>}
       <AgentTree parentId={card.id as SessionId} props={props} />
       <div className="dsk-card-foot">
-        <span>{t('card.lastActivity', {
-          time: settings.timeMode === 'absolute'
-            ? new Date(card.updatedAt).toLocaleString()
-            : relativeTime(card.updatedAt, t),
-        })}</span>
+        {/* `updatedAt` is the latest human prompt, so it is only the turn time
+            for a card this client has watched finish. */}
+        <span>{card.running
+          ? t('card.workingNow')
+          : card.finishedAt !== undefined
+            ? t('card.finishedAgo', { time: timeLabel(card.finishedAt, settings, t) })
+            : t('card.promptedAgo', { time: timeLabel(card.updatedAt, settings, t) })}</span>
         <div className="dsk-card-actions">
           <button type="button" aria-label={t('card.copyId')} title={t('card.copyId')} onClick={(event) => {
             event.stopPropagation()
@@ -233,6 +270,69 @@ function Columns({ cards, settings, props }: {
   ))}</div>
 }
 
+interface CatchUpProps {
+  readonly cards: readonly BoardCard[]
+  readonly total: number
+  readonly settings: KanbanSettings
+  readonly props: KanbanBoardProps
+}
+
+/**
+ * Finished agents the operator has not opened yet, newest first.
+ *
+ * Every card here is a conversation whose agent stopped working while it was
+ * not the open conversation, which is exactly the state that is hard to
+ * reconstruct from a column view once several conversations are in flight. The
+ * rail stays outside the columns so the row also shows agents whose card a
+ * status filter would hide, and opening a row is what clears it: the shell
+ * drops the reminder when that conversation becomes the main view.
+ */
+function CatchUpRail({ cards, total, settings, props }: CatchUpProps) {
+  const { t } = props
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <section className="dsk-catchup" aria-label={t('catchup.title')}>
+      <header>
+        <h2>{t('catchup.title')}</h2>
+        <span className="dsk-catchup-count">{t('catchup.count', { count: total })}</span>
+        <button type="button" aria-expanded={!collapsed} onClick={() => { setCollapsed(value => !value) }}>
+          {t(collapsed ? 'catchup.show' : 'catchup.hide')}
+        </button>
+      </header>
+      {!collapsed && <ol className="dsk-catchup-list">
+        {cards.map(card => {
+          const duration = durationLabel(card.startedAt, card.finishedAt, t)
+          const agent = agentLabel(card)
+          const meta = [
+            card.workspace ?? card.cwd,
+            agent === '' ? undefined : agent,
+            card.childCount === undefined ? undefined : t('catchup.subagents', { count: card.childCount }),
+            duration === undefined ? undefined : t('card.turnDuration', { duration }),
+          ].filter((value): value is string => value !== undefined && value !== '')
+          return <li key={card.id}>
+            <button
+              className="dsk-catchup-card"
+              type="button"
+              aria-label={t('catchup.open', { title: card.title })}
+              data-card-id={card.id}
+              onClick={() => { props.openTask(card.id as SessionId) }}
+            >
+              {card.finishedAt !== undefined && (
+                <span className="dsk-catchup-time">{timeLabel(card.finishedAt, settings, t)}</span>
+              )}
+              <strong>{card.title}</strong>
+              <span className="dsk-catchup-meta">{meta.join(' · ')}</span>
+            </button>
+          </li>
+        })}
+      </ol>}
+      {!collapsed && total > cards.length && (
+        <p className="dsk-catchup-more">{t('catchup.more', { count: total - cards.length })}</p>
+      )}
+    </section>
+  )
+}
+
 function NewTaskModal({ props, workspaces }: {
   readonly props: KanbanBoardProps
   readonly workspaces: WorkspaceSnapshot
@@ -301,18 +401,29 @@ export function KanbanBoard(props: KanbanBoardProps) {
   const workspaces = props.useWorkspaces(snapshot => snapshot)
   const status = (props as unknown as SessionStatusProps).useSessionStatus(snapshot => snapshot)
   const runtime = props.useRuntime(snapshot => snapshot)
+  const completions = props.useCompletions(snapshot => snapshot)
   const connection = props.useConnectionGeneration(snapshot => snapshot)
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const projectCards = useMemo(createCardProjector, [])
   const allCards = useMemo(
-    () => projectCards(sessions, workspaces, status, runtime, settings.manual),
-    [projectCards, sessions, workspaces, status, runtime, settings.manual],
+    () => projectCards(sessions, workspaces, status, runtime, settings.manual, completions),
+    [projectCards, sessions, workspaces, status, runtime, settings.manual, completions],
   )
   const cards = useMemo(
     () => filterCards(allCards, settings, search),
     [allCards, settings, search],
   )
+  // Catch-up ignores the status and search filters on purpose: the agents that
+  // finished outside this view are the ones a filter would hide.
+  const scopedCards = useMemo(
+    () => settings.workspace === ''
+      ? allCards
+      : allCards.filter(card => card.workspaceId === settings.workspace),
+    [allCards, settings.workspace],
+  )
+  const catchUpTotal = useMemo(() => unreadCount(scopedCards), [scopedCards])
+  const catchUp = useMemo(() => catchUpCards(scopedCards), [scopedCards])
   const stats = useMemo(() => aggregateStats(cards), [cards])
   const presetModels = useMemo(() => [...new Set(allCards.flatMap(card =>
     [card.preset, card.provider, card.model].filter((value): value is string => value !== undefined),
@@ -396,8 +507,8 @@ export function KanbanBoard(props: KanbanBoardProps) {
         <label className="dsk-check"><input type="checkbox" checked={settings.groupByWorkspace} onChange={event => { set('groupByWorkspace', event.target.checked) }} />{props.t('filters.groupWorkspace')}</label>
         </div></details>
       </section>
-      <main className="dsk-board-scroll">
-        {sessions.phase === 'pending' ? <div className="dsk-state">{props.t('loading')}</div>
+      {catchUpTotal > 0 && <CatchUpRail cards={catchUp} total={catchUpTotal} settings={settings} props={props} />}
+      <main className="dsk-board-scroll">{sessions.phase === 'pending' ? <div className="dsk-state">{props.t('loading')}</div>
           : cards.length === 0 ? <div className="dsk-state">{props.t('empty')}</div>
             : settings.groupByWorkspace
               ? [...groupCards(cards)].map(([workspace, scoped]) => <section className="dsk-workspace-group" key={workspace}><h2>{workspace || props.t('workspace.ungrouped')}</h2>{renderBoard(scoped)}</section>)

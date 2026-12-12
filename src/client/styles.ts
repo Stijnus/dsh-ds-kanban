@@ -48,6 +48,7 @@ export const styles = String.raw`
 .dsk-status-inbox{color:var(--dsw-alias-label-secondary)}.dsk-status-ready{color:var(--dsw-alias-state-business-primary)}.dsk-status-running{color:var(--dsw-alias-brand-text)}.dsk-status-waiting{color:var(--dsw-alias-state-warn-label)}.dsk-status-blocked{color:var(--dsw-alias-state-error-primary)}.dsk-status-idle{color:var(--dsw-alias-label-secondary)}.dsk-status-done{color:var(--dsw-alias-state-success-primary)}
 .dsk-card-sub{margin-top:5px;overflow:hidden;color:var(--dsw-alias-label-tertiary);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 .dsk-card-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.dsk-card-badges span{border-radius:5px;padding:3px 5px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary);font-size:11px}.dsk-card-badges span[data-warning=true]{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label)}
+.dsk-card-badges span[data-finished=true]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-state-success-primary);font-weight:600}
 .dsk-context-bar{height:4px;margin-top:8px;border-radius:2px;background:var(--dsw-alias-bg-layer-3);overflow:hidden}
 .dsk-context-bar>span{display:block;height:100%;border-radius:2px}
 .dsk-context-bar>span[data-tone=ok]{background:var(--dsw-alias-state-success-primary)}
@@ -61,6 +62,22 @@ export const styles = String.raw`
 .dsk-card-foot{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:8px;color:var(--dsw-alias-label-tertiary);font-size:10px}.dsk-card-actions{display:flex;gap:3px}.dsk-card-actions button{display:inline-flex;width:30px;height:30px;align-items:center;justify-content:center;padding:0;border-radius:6px}
 .dsk-root[data-density=compact] .dsk-card-list{gap:5px;padding:5px}.dsk-root[data-density=compact] .dsk-card{padding:7px}.dsk-root[data-density=compact] .dsk-card-badges{margin-top:5px}
 .dsk-workspace-group{margin-bottom:18px}.dsk-workspace-group>h2{position:sticky;left:0;width:max-content;margin:0 0 8px;font-size:15px}
+/* Catch-up rail: the conversations whose agents stopped while another
+   conversation was open, kept outside the columns so a status filter cannot
+   hide them. */
+.dsk-catchup{flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:12px 24px;border-bottom:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 5%,var(--dsw-alias-bg-layer-1))}
+.dsk-catchup>header{display:flex;align-items:center;gap:8px;min-width:0}
+.dsk-catchup>header h2{margin:0;font-size:13px;font-weight:650;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsk-catchup-count{flex:none;border-radius:10px;padding:2px 7px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}
+.dsk-catchup>header button{flex:none;min-height:28px;margin-left:auto;padding:4px 10px;font-size:11px}
+.dsk-catchup-list{display:flex;gap:8px;margin:0;padding:0 0 2px;overflow-x:auto;overscroll-behavior-x:contain;list-style:none;scrollbar-gutter:stable}
+.dsk-catchup-list>li{flex:0 0 min(272px,68vw)}
+.dsk-catchup-card{display:flex;width:100%;min-height:78px;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);text-align:left;white-space:normal}
+.dsk-catchup-card:hover{border-color:var(--dsw-alias-state-success-primary)}
+.dsk-catchup-time{color:var(--dsw-alias-state-success-primary);font-size:10px;font-weight:650;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.dsk-catchup-card strong{display:-webkit-box;overflow:hidden;font-size:13px;line-height:18px;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.dsk-catchup-meta{max-width:100%;overflow:hidden;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:14px;text-overflow:ellipsis;white-space:nowrap}
+.dsk-catchup-more{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .dsk-state{display:grid;min-height:220px;place-items:center;color:var(--dsw-alias-label-secondary)}
 .dsk-modal-backdrop{position:absolute;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:var(--dsw-alias-bg-mask-2)}
 .dsk-modal{display:flex;width:min(520px,100%);max-height:calc(100vh - 48px);flex-direction:column;gap:13px;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;padding:20px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 48px var(--dsw-alias-bg-mask-3)}
@@ -85,6 +102,6 @@ export const styles = String.raw`
    fixed length, so those tracks only reach it once the grid is as wide as its
    own max-content. Dropping it silently collapses mobile columns to 272px. */
 @media(max-width:900px){.dsk-topbar{align-items:stretch;flex-direction:column}.dsk-topbar nav{justify-content:flex-start}.dsk-filters label{min-width:140px;flex:1}.dsk-filters .dsk-search{min-width:100%}.dsk-board-scroll{padding:16px}.dsk-stats .dsk-stat{min-width:110px}.dsk-options-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dsk-columns{grid-auto-columns:minmax(272px,78vw);min-width:max-content}}
-@media(max-width:560px){.dsk-topbar,.dsk-stats,.dsk-filters{padding-left:12px;padding-right:12px}.dsk-topbar nav{gap:6px}.dsk-topbar nav button{min-height:38px}.dsk-filters{gap:8px}.dsk-filters label{min-width:calc(50% - 4px)}.dsk-view-options{min-width:100%}.dsk-options-grid{grid-template-columns:1fr}.dsk-modal-backdrop{padding:10px}.dsk-agent-scroll{max-height:45vh}}
+@media(max-width:560px){.dsk-topbar,.dsk-stats,.dsk-filters,.dsk-catchup{padding-left:12px;padding-right:12px}.dsk-topbar nav{gap:6px}.dsk-topbar nav button{min-height:38px}.dsk-filters{gap:8px}.dsk-filters label{min-width:calc(50% - 4px)}.dsk-view-options{min-width:100%}.dsk-options-grid{grid-template-columns:1fr}.dsk-modal-backdrop{padding:10px}.dsk-agent-scroll{max-height:45vh}}
 @media(prefers-reduced-motion:reduce){.dsk-root *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 `

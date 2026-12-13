@@ -2,6 +2,15 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.4 — 2026-12-13
+
+### Fixed
+
+- **Installs on Harness 0.4.x when it lands.** `engines.dsh` capped the range at
+  `<0.3.0`, so the plugin would be reported as incompatible with the first 0.4.0
+  release. It now reads `>=0.2.2-rc.5 <0.4.0-0`, matching the other Stijnus
+  plugins.
+
 ## 0.4.3 — 2026-12-12
 
 ### Fixed

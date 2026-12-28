@@ -57,19 +57,23 @@ export function createCompletionSource(
   list: ObservableSnapshot<SessionListState>,
   now: () => number = Date.now,
   connection?: ObservableSnapshot<unknown>,
+  awaitBaseline?: () => Promise<unknown>,
 ): CompletionSource {
   const listeners = new Set<() => void>()
   const turns = new Map<string, TurnState>()
   let snapshot: CompletionSnapshot = {}
   let disposed = false
-  let rebasing = false
+  let disconnected = connection !== undefined && connection.getSnapshot() === undefined
+  let rebasing = disconnected
+  let reconnectToken = 0
+  let awaitingBaseline = false
 
   const reconcile = (): void => {
     if (disposed) return
     const state = list.getSnapshot()
     const ids = new Set<string>(state.ids)
-    const silent = rebasing
-    rebasing = false
+    const silent = disconnected || awaitingBaseline || rebasing
+    if (!disconnected && !awaitingBaseline) rebasing = false
     let next: Record<string, CompletionEntry> | undefined
     const dropEntry = (id: string): void => {
       if (snapshot[id] === undefined) return
@@ -126,7 +130,35 @@ export function createCompletionSource(
   }
 
   const disposeList = list.subscribe(reconcile)
-  const disposeConnection = connection?.subscribe(() => { rebasing = true }) ?? (() => {})
+  const disposeConnection = connection?.subscribe(() => {
+    const token = ++reconnectToken
+    if (connection.getSnapshot() === undefined) {
+      disconnected = true
+      awaitingBaseline = false
+      rebasing = true
+      return
+    }
+    disconnected = false
+    rebasing = true
+    if (awaitBaseline === undefined) return
+    // SessionController clears projections and notifies the list in a microtask
+    // before its async session.list baseline resolves. Hold silent rebasing
+    // until that baseline settles so off-stream stops are never stamped "now".
+    awaitingBaseline = true
+    let baseline: Promise<unknown>
+    try {
+      baseline = awaitBaseline()
+    } catch {
+      awaitingBaseline = false
+      return
+    }
+    void Promise.resolve(baseline).catch(() => {}).finally(() => {
+      if (disposed || reconnectToken !== token) return
+      reconcile()
+      awaitingBaseline = false
+      rebasing = false
+    })
+  }) ?? (() => {})
   reconcile()
   return {
     getSnapshot: () => snapshot,
@@ -138,6 +170,8 @@ export function createCompletionSource(
     dispose() {
       if (disposed) return
       disposed = true
+      reconnectToken += 1
+      awaitingBaseline = false
       disposeList()
       disposeConnection()
       listeners.clear()

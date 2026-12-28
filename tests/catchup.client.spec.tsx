@@ -132,6 +132,32 @@ describe('catch-up rail', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('stays expanded after clicking Show all when new finished agents arrive', () => {
+    const makeBoard = (count: number) => unreadBoard({
+      useSessions: (select: (snapshot: SessionListState) => unknown) => select({
+        ...twoSessions,
+        ids: Array.from({ length: count }, (_, index) => `task-${index}` as SessionId),
+        byId: Object.fromEntries(Array.from({ length: count }, (_, index) => [
+          `task-${index}`, row(`task-${index}` as SessionId),
+        ])) as unknown as SessionListState['byId'],
+      }),
+      useSessionStatus: (select: (snapshot: Map<string, unknown>) => unknown) => select(new Map(
+        Array.from({ length: count }, (_, index) => [`task-${index}`, { completionUnread: true }]),
+      )),
+      useCompletions: (select: (snapshot: Record<string, unknown>) => unknown) => select(
+        Object.fromEntries(Array.from({ length: count }, (_, index) => [
+          `task-${index}`, { finishedAt: Date.now() - index * 60_000 },
+        ])),
+      ),
+    })
+    const view = render(<KanbanBoard {...makeBoard(10)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(10)
+    view.rerender(<KanbanBoard {...makeBoard(11)} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(11)
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull()
+  })
 })
 
 describe('card completion copy', () => {

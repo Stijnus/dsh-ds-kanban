@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { TaskCreator, fetchPresets } from './actions.ts'
+import { TaskCreator, archiveSession, cancelSession, fetchPresets } from './actions.ts'
 import type { KanbanInjected, PresetOption, SessionNavigator } from './contracts.ts'
 import { KanbanBoard } from './KanbanBoard.tsx'
 import { PanelIcon } from './PanelIcon.tsx'
@@ -51,7 +51,7 @@ export function apply(ctx: Context): void {
   const settings = createKanbanSettingsScope()
   const remote = ctx.remote
   const runtime = createRuntimeSource(sessions)
-  const completions = createCompletionSource(sessions.list, Date.now, connection.generation)
+  const completions = createCompletionSource(sessions.list, Date.now, connection.generation, () => sessions.refresh())
   const viewStore = createKanbanViewStore()
   type ViewActions = BoundActions<typeof viewStore>
   const creator = new TaskCreator({ sessions, agentPresets: remote.agentPresets, openSession: target => uiWorkspace.openSession(target) })
@@ -73,7 +73,11 @@ export function apply(ctx: Context): void {
   }
   const setManual = async (sessionId: Parameters<KanbanInjected['setManual']>[0], column: ManualColumn): Promise<void> => {
     const current = settings.getSnapshot().value ?? DEFAULT_SETTINGS
-    await settings.set('manual', { ...current.manual, [sessionId]: column })
+    const list = sessions.list.getSnapshot()
+    const base: Record<string, ManualColumn> = list.phase === 'ready'
+      ? Object.fromEntries(Object.entries(current.manual).filter(([id]) => list.byId[id as typeof sessionId] !== undefined))
+      : { ...current.manual }
+    await settings.set('manual', { ...base, [sessionId]: column })
   }
   const listPresets = (): Promise<readonly PresetOption[]> => fetchPresets(remote.agentPresets)
 
@@ -98,20 +102,31 @@ export function apply(ctx: Context): void {
       // 0.2.x already publishes each Session's subagent catalog through its
       // projections, so there is no catalog to open and nothing to release.
       setSubagentCatalogOpen: () => {},
-      // No per-parent refresh exists; refresh the Session list instead.
-      refreshSubagents: () => sessions.refresh(),
+      // Refresh per-Session projections (including subagentCatalog) on 0.2.x+,
+      // falling back to a full list refresh on older hosts.
+      refreshSubagents: async (sessionId) => {
+        const refreshable = sessions as unknown as {
+          refreshProjections?: (id: typeof sessionId) => Promise<void>
+        }
+        if (typeof refreshable.refreshProjections === 'function') {
+          await refreshable.refreshProjections.call(sessions, sessionId)
+          return
+        }
+        await sessions.refresh()
+      },
       refresh: () => sessions.refresh(),
-      archiveTask: async (sessionId) => {
-        await workspaces.archiveSession(sessionId)
+      archiveTask: async (sessionId, options) => {
+        await archiveSession(uiWorkspace, workspaces, sessionId, options)
       },
       cancelTask: async (sessionId) => {
-        const session = sessions.binding(sessionId)?.session
-        if (session === undefined) throw new Error(`unknown task "${String(sessionId)}"`)
-        const result = await session.cancel()
-        if (!result.ok) throw new Error(result.error.message)
+        await cancelSession(sessions, sessionId)
       },
       copyTaskId: async (sessionId) => { await navigator.clipboard.writeText(sessionId) },
-      createTask: input => creator.create(input),
+      createTask: async (input) => {
+        const sessionId = await creator.create(input)
+        viewActions.close()
+        return sessionId
+      },
       listPresets,
       setSetting,
       setManual,

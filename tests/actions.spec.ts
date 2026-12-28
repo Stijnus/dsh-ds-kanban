@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { TaskCreator, fetchPresets } from '../src/client/actions.ts'
+import { TaskCreator, archiveSession, cancelSession, fetchPresets } from '../src/client/actions.ts'
 
 const sid = 'created' as SessionId
 
@@ -101,5 +101,48 @@ describe('preset fetching', () => {
     await expect(fetchPresets({
       list: async () => ({ ok: false as const, error: { code: 'agent-preset-invalid', message: 'nope' } }),
     })).rejects.toThrow('nope')
+  })
+})
+
+describe('cancelSession', () => {
+  it('cancels an already-retained session directly without retaining again', async () => {
+    const cancel = vi.fn(async () => ({ ok: true as const, value: { accepted: true } }))
+    const retain = vi.fn()
+    const sessions = {
+      binding: () => ({ session: { cancel } }),
+      retain,
+    } as unknown as ISessions
+    await expect(cancelSession(sessions, sid)).resolves.toBeUndefined()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(retain).not.toHaveBeenCalled()
+  })
+
+  it('temporarily retains and releases an unretained 0.2.x+ session even on failure', async () => {
+    const cancelOk = vi.fn(async () => ({ ok: true as const, value: { accepted: true } }))
+    const releaseOk = vi.fn()
+    const retainOk = vi.fn(() => ({ ready: Promise.resolve({ session: { cancel: cancelOk } }), release: releaseOk }))
+    await expect(cancelSession({ binding: () => undefined, retain: retainOk } as unknown as ISessions, sid)).resolves.toBeUndefined()
+    expect(retainOk).toHaveBeenCalledWith(sid, { source: 'dsKanban' })
+    expect(cancelOk).toHaveBeenCalledTimes(1)
+    expect(releaseOk).toHaveBeenCalledTimes(1)
+
+    const cancelFail = vi.fn(async () => ({ ok: false as const, error: { message: 'cancel refused' } }))
+    const releaseFail = vi.fn()
+    const retainFail = vi.fn(() => ({ ready: Promise.resolve({ session: { cancel: cancelFail } }), release: releaseFail }))
+    await expect(cancelSession({ binding: () => undefined, retain: retainFail } as unknown as ISessions, sid)).rejects.toThrow('cancel refused')
+    expect(releaseFail).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('archiveSession', () => {
+  it('prefers uiWorkspace.archiveSession and forwards stopActivity', async () => {
+    const uiArchive = vi.fn(async () => {})
+    const wsArchive = vi.fn(async () => {})
+    await archiveSession({ archiveSession: uiArchive }, { archiveSession: wsArchive }, sid, { stopActivity: true })
+    expect(uiArchive).toHaveBeenCalledWith(sid, { stopActivity: true })
+    expect(wsArchive).not.toHaveBeenCalled()
+
+    await archiveSession({}, { archiveSession: wsArchive }, sid)
+    expect(wsArchive).toHaveBeenCalledWith(sid, undefined)
   })
 })

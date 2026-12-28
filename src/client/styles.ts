@@ -8,8 +8,9 @@ export const styles = String.raw`
 .dsk-root button:disabled{cursor:not-allowed;opacity:.55}
 .dsk-panel-mark{position:relative;display:inline-flex;align-items:center;justify-content:center}
 .dsk-panel-badge{position:absolute;top:-7px;right:-9px;box-sizing:border-box;min-width:14px;height:14px;border-radius:7px;padding:0 3px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted);font-size:9px;font-weight:600;line-height:14px;font-variant-numeric:tabular-nums;text-align:center}
-.dsk-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.dsk-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px 16px calc(24px + var(--dsh-frame-leading-clearance,0px));border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 [data-platform='darwin'] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}
+[data-windows-titlebar] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}
 .dsk-topbar-lead{display:flex;flex:none;align-items:center;gap:14px;min-width:0}
 .dsk-topbar-title{min-width:0}
 .dsk-topbar h1{margin:0;font-size:20px;letter-spacing:-.5px;line-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -107,6 +108,6 @@ export const styles = String.raw`
    own max-content. Dropping it silently collapses mobile columns to 272px. */
 @media(max-height:840px){.dsk-catchup{gap:6px;padding:8px 24px}.dsk-catchup-card{padding:8px 10px}}
 @media(max-width:900px){.dsk-topbar{align-items:stretch;flex-direction:column}.dsk-topbar nav{justify-content:flex-start}.dsk-filters label{min-width:140px;flex:1}.dsk-filters .dsk-search{min-width:100%}.dsk-board-scroll{padding:16px}.dsk-stats .dsk-stat{min-width:110px}.dsk-options-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dsk-columns{grid-auto-columns:minmax(272px,78vw);min-width:max-content}}
-@media(max-width:560px){.dsk-topbar,.dsk-stats,.dsk-filters,.dsk-catchup{padding-left:12px;padding-right:12px}.dsk-topbar nav{gap:6px}.dsk-topbar nav button{min-height:38px}.dsk-filters{gap:8px}.dsk-filters label{min-width:calc(50% - 4px)}.dsk-view-options{min-width:100%}.dsk-options-grid{grid-template-columns:1fr}.dsk-modal-backdrop{padding:10px}.dsk-agent-scroll{max-height:45vh}}
+@media(max-width:560px){.dsk-topbar,.dsk-stats,.dsk-filters,.dsk-catchup{padding-left:12px;padding-right:12px}.dsk-topbar{padding-left:calc(12px + var(--dsh-frame-leading-clearance,0px))}.dsk-topbar nav{gap:6px}.dsk-topbar nav button{min-height:38px}.dsk-filters{gap:8px}.dsk-filters label{min-width:calc(50% - 4px)}.dsk-view-options{min-width:100%}.dsk-options-grid{grid-template-columns:1fr}.dsk-modal-backdrop{padding:10px}.dsk-agent-scroll{max-height:45vh}}
 @media(prefers-reduced-motion:reduce){.dsk-root *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 `

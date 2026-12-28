@@ -15,4 +15,17 @@ describe('Host surface', () => {
     expect(String(register.mock.calls[0]?.[0])).toContain(SETTINGS_NAMESPACE)
     expect(inject).not.toHaveBeenCalledWith(expect.arrayContaining(['server', 'router']), expect.anything())
   })
+
+  it('registers the settings disposer with ctx.effect when available', () => {
+    const dispose = vi.fn()
+    const register = vi.fn(() => dispose)
+    const effect = vi.fn((callback: () => () => void) => callback())
+    const inject = vi.fn((_services, callback: (ctx: unknown) => void) => {
+      callback({ settings: { register }, effect })
+    })
+    apply({ inject } as unknown as Context)
+    expect(effect).toHaveBeenCalledTimes(1)
+    expect(register).toHaveBeenCalledTimes(1)
+    expect(effect.mock.results[0]?.value).toBe(dispose)
+  })
 })

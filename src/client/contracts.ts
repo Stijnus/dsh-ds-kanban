@@ -30,6 +30,7 @@ export interface SubagentAddress {
  */
 export interface SessionNavigator {
   openSession(target: SessionId | SubagentAddress): void
+  archiveSession?: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) => Promise<void>
 }
 
 export type KanbanHooks = {
@@ -46,7 +47,7 @@ export interface KanbanInjected {
   setSubagentCatalogOpen: (sessionId: SessionId, open: boolean) => void
   refreshSubagents: (sessionId: SessionId) => Promise<void>
   refresh: () => Promise<void>
-  archiveTask: (sessionId: SessionId) => Promise<void>
+  archiveTask: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) => Promise<void>
   cancelTask: (sessionId: SessionId) => Promise<void>
   copyTaskId: (sessionId: SessionId) => Promise<void>
   createTask: (input: NewTaskInput) => Promise<SessionId>

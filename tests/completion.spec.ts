@@ -137,6 +137,57 @@ describe('completion journal', () => {
     expect(connectionListeners.size).toBe(0)
   })
 
+  it('holds silent rebasing across pre-RPC list flushes until the reconnect baseline settles', async () => {
+    const harness = listHarness({ one: true })
+    const connectionListeners = new Set<() => void>()
+    let generation: number | undefined = 1
+    const connection = {
+      getSnapshot: () => generation,
+      subscribe(listener: () => void) {
+        connectionListeners.add(listener)
+        return () => { connectionListeners.delete(listener) }
+      },
+    }
+    let resolveBaseline: (() => void) | undefined
+    const awaitBaseline = vi.fn(() => new Promise<void>(resolve => { resolveBaseline = resolve }))
+    let clock = 1_000
+    const source = createCompletionSource(harness.list, () => clock, connection, awaitBaseline)
+
+    // Disconnect: local churn while disconnected must not clear rebasing.
+    generation = undefined
+    for (const listener of connectionListeners) listener()
+    clock = 50_000
+    harness.emit()
+    expect(source.getSnapshot()).toEqual({})
+
+    // Reconnect: SessionManager emits a pre-RPC flush with stale running=true
+    // before the async session.list RPC returns with running=false.
+    generation = 2
+    for (const listener of connectionListeners) listener()
+    expect(awaitBaseline).toHaveBeenCalledTimes(1)
+    clock = 90_000
+    harness.emit() // pre-RPC microtask flush (running is still true)
+    expect(source.getSnapshot()).toEqual({})
+
+    // RPC resolves with the off-stream stop: must still be rebased silently.
+    harness.set('one', false)
+    harness.emit()
+    resolveBaseline?.()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(source.getSnapshot()).toEqual({})
+
+    // Subsequent live turn is recorded normally.
+    clock = 100_000
+    harness.set('one', true)
+    harness.emit()
+    clock = 120_000
+    harness.set('one', false)
+    harness.emit()
+    expect(source.getSnapshot().one).toEqual({ startedAt: 100_000, finishedAt: 120_000 })
+    source.dispose()
+  })
+
   it('stops publishing after disposal and detaches its list subscription', () => {
     const harness = listHarness({ one: true })
     const source = createCompletionSource(harness.list)

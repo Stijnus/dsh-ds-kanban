@@ -21,10 +21,18 @@ export function apply(ctx: Context): void {
     // board persists its preferences in the browser, so registration stays
     // optional and only the 0.1.x provider surface performs it.
     const settings = settingsCtx.settings as unknown as {
-      register?: (namespace: string, schema: unknown) => () => void
+      register?: (namespace: string, schema: unknown) => (() => void) | void
     }
     if (typeof settings.register !== 'function') return
-    settings.register.call(settings, SETTINGS_NAMESPACE, KanbanSettingsSchema)
+    const register = (): (() => void) => {
+      const dispose = settings.register!.call(settings, SETTINGS_NAMESPACE, KanbanSettingsSchema)
+      return typeof dispose === 'function' ? dispose : () => {}
+    }
+    if (typeof settingsCtx.effect === 'function') {
+      settingsCtx.effect(register, 'ds-kanban: settings schema')
+    } else {
+      register()
+    }
   })
 }
 

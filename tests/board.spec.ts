@@ -344,3 +344,34 @@ describe('context progress tone', () => {
     expect(contextTone(100, 100)).toBe('critical')
   })
 })
+
+describe('workspace grouping and projection fallbacks', () => {
+  const card = (id: string, overrides: Partial<BoardCard> = {}): BoardCard => ({
+    id, title: id, column: 'idle', archived: false, running: false, waiting: false,
+    updatedAt: 1, blank: false, ...overrides,
+  })
+
+  it('keeps Ungrouped last and separates distinct workspace ids with duplicate titles', () => {
+    const grouped = groupCards([
+      card('loose'),
+      card('a', { workspaceId: 'ws-1', workspace: 'App' }),
+      card('b', { workspaceId: 'ws-2', workspace: 'App' }),
+      card('c', { workspaceId: 'ws-1', workspace: 'App' }),
+    ])
+    expect([...grouped.keys()]).toEqual(['App (ws-1)', 'App (ws-2)', ''])
+    expect(grouped.get('App (ws-1)')?.map(item => item.id)).toEqual(['a', 'c'])
+    expect(grouped.get('App (ws-2)')?.map(item => item.id)).toEqual(['b'])
+    expect(grouped.get('')?.map(item => item.id)).toEqual(['loose'])
+  })
+
+  it('reads subagentCatalog from projectionsBySession and ignores malformed entries', () => {
+    const cards = projectCards(sessions([summary('one', { blank: false })], {
+      [sid('one')]: {
+        values: {
+          subagentCatalog: [null, {}, { id: 'ext', mode: 'external' }, { id: 'child-1', mode: 'continuable' }],
+        },
+      } as never,
+    }), { ...workspaces, items: [], archivedSessionIds: [] }, new Map(), {}, {})
+    expect(cards[0]?.childCount).toBe(1)
+  })
+})

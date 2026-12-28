@@ -17,6 +17,10 @@ export interface ExportRow {
   readonly contextPercent?: number
 }
 
+function isoTimestamp(value: number): string {
+  return Number.isFinite(value) ? new Date(value).toISOString() : ''
+}
+
 /** Convert visible cards to the explicit export allowlist. */
 export function exportRows(cards: readonly BoardCard[]): ExportRow[] {
   return cards.map(card => ({
@@ -25,7 +29,7 @@ export function exportRows(cards: readonly BoardCard[]): ExportRow[] {
     ...(card.workspace === undefined ? {} : { workspace: card.workspace }),
     status: card.column,
     archived: card.archived,
-    updatedAt: new Date(card.updatedAt).toISOString(),
+    updatedAt: isoTimestamp(card.updatedAt),
     ...(card.preset === undefined ? {} : { preset: card.preset }),
     ...(card.provider === undefined ? {} : { provider: card.provider }),
     ...(card.model === undefined ? {} : { model: card.model }),
@@ -35,8 +39,11 @@ export function exportRows(cards: readonly BoardCard[]): ExportRow[] {
   }))
 }
 
+const FORMULA_PREFIX = /^[=+\-@\t\r]/u
+
 function csvCell(value: unknown): string {
-  const text = value === undefined ? '' : String(value)
+  const raw = value === undefined ? '' : String(value)
+  const text = typeof value === 'string' && FORMULA_PREFIX.test(raw) ? `'${raw}` : raw
   return /[",\r\n]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 

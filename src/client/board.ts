@@ -35,18 +35,24 @@ export interface SessionStatusEntry {
 /** Live per-Session status map exposed by the slots' `useSessionStatus` hook. */
 export type SessionStatusSnapshot = ReadonlyMap<string, SessionStatusEntry>
 
+const pendingCache = new WeakMap<SessionStatusSnapshot, ReadonlyMap<string, { readonly kind?: string }>>()
+
 /**
  * Keep only Sessions waiting on the user, as the pending-interaction map the
- * agent tree consumes.
+ * agent tree consumes. Cached by immutable snapshot identity so mounted cards
+ * share one scan per status update.
  * @param status - live per-Session status map.
  * @returns Session ids mapped to their pending interaction.
  */
 export function pendingBySession(status: SessionStatusSnapshot): ReadonlyMap<string, { readonly kind?: string }> {
-  const pending = new Map<string, { readonly kind?: string }>()
   if (status === undefined) return new Map()
+  const cached = pendingCache.get(status)
+  if (cached !== undefined) return cached
+  const pending = new Map<string, { readonly kind?: string }>()
   for (const [id, entry] of status) {
     if (entry.pendingInteraction !== undefined) pending.set(id, entry.pendingInteraction)
   }
+  pendingCache.set(status, pending)
   return pending
 }
 
@@ -126,12 +132,17 @@ function workspaceIndex(workspaces: readonly WorkspaceView[]): Map<string, Works
 /**
  * Read one projection value, preferring the list row's summary block and
  * falling back to the per-Session projection snapshot DSH 0.2.x keeps for
- * summary-excluded keys (contextPressure, sessionStats).
+ * summary-excluded or refreshed keys (contextPressure, sessionStats, subagentCatalog).
  */
-function projectionValue<T>(sessions: SessionListState, summary: SessionSummary, key: string): T | undefined {
-  const summaryValues = summary.projectionValues as Readonly<Record<string, unknown>> | undefined
+export function projectionValue<T>(
+  sessions: SessionListState,
+  summary: SessionSummary | undefined,
+  key: string,
+): T | undefined {
+  const summaryValues = summary?.projectionValues as Readonly<Record<string, unknown>> | undefined
   const direct = summaryValues?.[key]
   if (direct !== undefined) return direct as T
+  if (summary === undefined) return undefined
   const snapshot = (sessions as unknown as {
     projectionsBySession?: Readonly<Record<string, { values?: Readonly<Record<string, unknown>> }>>
   }).projectionsBySession?.[summary.id]
@@ -139,16 +150,19 @@ function projectionValue<T>(sessions: SessionListState, summary: SessionSummary,
 }
 
 /**
- * Count catalog rows a participant can actually open. External executions are
- * filtered out of the agent tree, so counting them here would promise rows the
- * card cannot expand.
+ * Count catalog rows a participant can actually open. External executions and
+ * malformed rows are filtered out of the agent tree, so counting them here
+ * would promise rows the card cannot expand.
  * @param catalog - raw `subagentCatalog` projection value.
  * @returns the number of openable direct children.
  */
 function openableChildren(catalog: readonly unknown[]): number {
   let count = 0
   for (const entry of catalog) {
-    if ((entry as { mode?: unknown }).mode !== 'external') count += 1
+    if (typeof entry !== 'object' || entry === null) continue
+    const candidate = entry as { id?: unknown; mode?: unknown }
+    if (typeof candidate.id !== 'string' || candidate.mode === 'external') continue
+    count += 1
   }
   return count
 }
@@ -167,6 +181,7 @@ function contextPercent(sessions: SessionListState, summary: SessionSummary): nu
 
 function cardColumn(
   summary: SessionSummary,
+  goalProjection: GoalProjection | null | undefined,
   runtime: RuntimeSessionState | undefined,
   waiting: boolean,
   manual: ManualColumn | undefined,
@@ -174,7 +189,7 @@ function cardColumn(
   if (waiting) return 'waiting'
   if (summary.running || runtime?.running === true) return 'running'
   if (runtime?.lastAgentError) return 'blocked'
-  const goal = summary.projectionValues?.goal?.goal
+  const goal = goalProjection?.goal
   if (goal?.phase === 'blocked') return 'blocked'
   if ((runtime?.queueLength ?? 0) > 0) return 'idle'
   if (goal?.phase === 'complete') return 'done'
@@ -210,7 +225,7 @@ export function projectCards(
     const usage = summary.projectionValues?.tokenUsage
     const selection = summary.projectionValues?.modelSelection?.next
     const stats = projectionValue<{ steps?: number }>(sessions, summary, 'sessionStats')
-    const goal = summary.projectionValues?.goal
+    const goal = projectionValue<GoalProjection | null>(sessions, summary, 'goal')
     const totalTokens = usage === undefined
       ? undefined
       : usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens
@@ -220,17 +235,16 @@ export function projectCards(
     const isWaiting = interaction !== undefined
     const isRunning = summary.running || run?.running === true
     const completion = completions[id]
-    // 0.2.x carries direct children as a catalog array; a 0.1.2-alpha host omits it.
-    // External rows describe executions outside this client, which the agent tree
-    // cannot open, so they are not counted as children the operator can visit.
-    const catalog = (summary.projectionValues as unknown as { subagentCatalog?: unknown } | undefined)?.subagentCatalog
+    // 0.2.x carries direct children as a catalog array on the summary or
+    // per-session projection snapshot; external rows cannot be opened locally.
+    const catalog = projectionValue<unknown>(sessions, summary, 'subagentCatalog')
     const childCount = Array.isArray(catalog) ? openableChildren(catalog) : undefined
     return [{
       id,
       title: summary.displayTitle,
       ...(workspace === undefined ? {} : { workspaceId: workspace.workspaceId, workspace: workspace.title }),
       ...(summary.cwd === undefined ? {} : { cwd: summary.cwd }),
-      column: cardColumn(summary, run, isWaiting, manual[id]),
+      column: cardColumn(summary, goal, run, isWaiting, manual[id]),
       archived: archived.has(id),
       running: isRunning,
       waiting: isWaiting,
@@ -389,8 +403,8 @@ function compareCards(a: BoardCard, b: BoardCard, sort: SortOrder): number {
   switch (sort) {
     case 'oldest': return lastActivity(a) - lastActivity(b) || a.id.localeCompare(b.id)
     case 'title': return a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
-    case 'tokens': return (b.totalTokens ?? -1) - (a.totalTokens ?? -1) || b.updatedAt - a.updatedAt
-    case 'risk': return (b.contextPercent ?? -1) - (a.contextPercent ?? -1) || a.updatedAt - b.updatedAt
+    case 'tokens': return (b.totalTokens ?? -1) - (a.totalTokens ?? -1) || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
+    case 'risk': return (b.contextPercent ?? -1) - (a.contextPercent ?? -1) || a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)
     // Activity covers both directions: a session can be recent because the
     // operator prompted it or because its agent just stopped.
     case 'recent': return lastActivity(b) - lastActivity(a) || a.id.localeCompare(b.id)
@@ -439,15 +453,39 @@ export function aggregateStats(cards: readonly BoardCard[]): BoardStats {
   }
 }
 
-/** Group cards by Workspace while retaining Ungrouped as a stable final key. */
+/**
+ * Group cards by Workspace while keeping distinct workspace ids separate when
+ * titles collide and retaining Ungrouped (`''`) as a stable final key.
+ */
 export function groupCards(cards: readonly BoardCard[]): ReadonlyMap<string, readonly BoardCard[]> {
-  const groups = new Map<string, BoardCard[]>()
+  const byWorkspace = new Map<string, { label: string; cards: BoardCard[] }>()
+  const ungrouped: BoardCard[] = []
   for (const card of cards) {
-    const key = card.workspace ?? ''
-    const group = groups.get(key) ?? []
-    group.push(card)
-    groups.set(key, group)
+    const label = card.workspace?.trim() || card.workspaceId || ''
+    if (label === '') {
+      ungrouped.push(card)
+      continue
+    }
+    const idKey = card.workspaceId !== undefined ? `id:${card.workspaceId}` : `title:${label}`
+    const existing = byWorkspace.get(idKey)
+    if (existing !== undefined) {
+      existing.cards.push(card)
+    } else {
+      byWorkspace.set(idKey, { label, cards: [card] })
+    }
   }
+  const labelCounts = new Map<string, number>()
+  for (const { label } of byWorkspace.values()) {
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
+  }
+  const groups = new Map<string, BoardCard[]>()
+  for (const [idKey, entry] of byWorkspace) {
+    const key = (labelCounts.get(entry.label) ?? 0) > 1 && idKey.startsWith('id:')
+      ? `${entry.label} (${idKey.slice(3)})`
+      : entry.label
+    groups.set(key, entry.cards)
+  }
+  if (ungrouped.length > 0) groups.set('', ungrouped)
   return groups
 }
 

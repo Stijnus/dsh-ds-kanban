@@ -26,7 +26,10 @@ export function PanelIcon(props: PanelIconProps) {
     () => projectCards(sessions, workspaces, status, runtime, settings.manual),
     [projectCards, sessions, workspaces, status, runtime, settings.manual],
   )
-  const attention = cards.filter(card => isAttention(card, settings.contextWarningPercent)).length
+  const attention = cards.filter(card =>
+    (settings.includeArchived || !card.archived)
+    && isAttention(card, settings.contextWarningPercent),
+  ).length
   return (
     <span className="dsk-panel-mark">
       <IconChecklistOutline14 size={size} />

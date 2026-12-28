@@ -57,10 +57,56 @@ interface RetainCapable {
   }
 }
 
-/** The only Session verbs the create flow uses. */
+/** The only Session verbs the create/cancel flows use. */
 interface SessionFaceLike {
   rename(title: string): Promise<{ ok: true; value: unknown } | { ok: false; error: { message: string } }>
   prompt(content: { type: 'text'; text: string }[], mode: 'queue'): Promise<{ ok: true; value: unknown } | { ok: false; error: { message: string } }>
+  cancel(): Promise<{ ok: true; value: unknown } | { ok: false; error: { message: string } }>
+}
+
+/**
+ * Stop the active turn for a Session, retaining it temporarily on DSH 0.2.x+
+ * when it is not already retained by the open conversation view.
+ * @param sessions - Client Sessions service.
+ * @param sessionId - Session whose active turn should be cancelled.
+ */
+export async function cancelSession(sessions: ISessions, sessionId: SessionId): Promise<void> {
+  const existing = sessions.binding(sessionId)?.session as SessionFaceLike | undefined
+  if (existing !== undefined) {
+    const result = await existing.cancel()
+    if (!result.ok) throw new Error(result.error.message)
+    return
+  }
+  const retainable = sessions as unknown as Partial<RetainCapable>
+  if (typeof retainable.retain !== 'function') {
+    throw new Error(`unknown task "${String(sessionId)}"`)
+  }
+  const reference = retainable.retain.call(sessions, sessionId, { source: 'dsKanban' })
+  try {
+    const session = (await reference.ready).session as SessionFaceLike | undefined
+    if (session === undefined) throw new Error(`unknown task "${String(sessionId)}"`)
+    const result = await session.cancel()
+    if (!result.ok) throw new Error(result.error.message)
+  } finally {
+    reference.release()
+  }
+}
+
+/**
+ * Archive a Session through the Workspace UI service when available so an open
+ * main conversation is cleared too, falling back to the Workspace controller.
+ */
+export async function archiveSession(
+  uiWorkspace: { archiveSession?: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) => Promise<void> },
+  workspaces: { archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void> },
+  sessionId: SessionId,
+  options?: { readonly stopActivity?: boolean },
+): Promise<void> {
+  if (typeof uiWorkspace.archiveSession === 'function') {
+    await uiWorkspace.archiveSession(sessionId, options)
+    return
+  }
+  await workspaces.archiveSession(sessionId, options)
 }
 
 /** A single task-creation operation's dependencies. */

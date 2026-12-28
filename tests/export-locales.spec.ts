@@ -27,4 +27,17 @@ describe('privacy-bounded export and locales', () => {
     expect(en.title).toBe('DS Kanban')
     expect(zh.title).toBe('DS 看板')
   })
+
+  it('neutralizes CSV formula prefixes and tolerates non-finite timestamps', () => {
+    const tricky: BoardCard = {
+      ...card,
+      title: '=HYPERLINK("http://evil")',
+      workspace: '+Workspace',
+      updatedAt: Number.NaN,
+    }
+    const csv = exportCsv([tricky])
+    expect(csv).toContain(`"'=HYPERLINK(""http://evil"")"`)
+    expect(csv).toContain(`'+Workspace`)
+    expect(exportRows([tricky])[0]?.updatedAt).toBe('')
+  })
 })

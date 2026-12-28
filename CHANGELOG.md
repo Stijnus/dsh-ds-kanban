@@ -2,6 +2,42 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.5 — 2026-12-28
+
+### Fixed
+
+- **Stop button works for background sessions on DSH 0.2.x/0.3.x.** `cancelTask`
+  now temporarily retains and releases unretained Sessions through
+  `sessions.retain` instead of failing with `unknown task` when the session is
+  not open in `mainView`.
+- **Archiving clears open sessions and handles running turns.** `archiveTask`
+  routes through `uiWorkspace.archiveSession` and prompts with
+  `stopActivity: true` when archiving a running card.
+- **Reconnect rebase no longer stamps off-stream finishes as "now".**
+  `createCompletionSource` holds silent rebasing while disconnected and across
+  `SessionManager`'s pre-RPC microtask flush until the reconnect `sessions.refresh`
+  baseline settles.
+- **Sidebar attention badge ignores archived tasks by default.** `PanelIcon`
+  respects `includeArchived` instead of counting archived cards permanently.
+- **Subagent catalogs on DSH 0.2.x/0.3.x.** Reads `subagentCatalog` (and `goal`)
+  from `projectionsBySession` as well as `projectionValues`, treats ready
+  sessions without a catalog as empty instead of permanently showing
+  `Loading agents… (partial)`, uses `sessions.refreshProjections` on tree
+  refresh, adds the `agents.mode.unknown` translation (`en`/`zh`), and caches
+  catalog/pending maps per snapshot to avoid redundant scans across cards.
+- **Stale persisted filters no longer trap the board empty.** Renders fallback
+  `<option>` entries for retired `workspace` or `presetModel` values so they can
+  be cleared back to all tasks.
+- **Workspace grouping, header clearance, keyboard, and exports.** `groupCards`
+  always places Ungrouped last and disambiguates duplicate workspace titles;
+  `.dsk-topbar` reserves `--dsh-frame-leading-clearance` and Windows titlebar
+  clearance; `CatchUpRail` stays expanded after **Show all**; `ArrowLeft`/`Right`
+  stays inside the current workspace group; `/` respects modifiers and open
+  modals; forward `Tab` wraps inside `NewTaskModal`; JSON/CSV download blob
+  revocation is deferred; CSV cells neutralize formula prefixes; non-finite
+  timestamps no longer throw; host `settings.register` disposers register via
+  `ctx.effect`.
+
 ## 0.4.4 — 2026-12-13
 
 ### Fixed

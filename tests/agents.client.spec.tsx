@@ -186,4 +186,44 @@ describe('whole agent tree', () => {
     ] } }
     expect(projectAgentTree(parent, state.subagentsByParent, new Map())).toMatchObject({ total: 1, running: 0, incomplete: false })
   })
+
+  it('handles 0.2.x+ catalogs from projectionsBySession, ready empty sessions, and unknown modes', () => {
+    const emptySession: SessionListState = {
+      ids: [parent],
+      byId: { [parent]: { id: parent, displayTitle: 'Parent', running: false, blank: true, updatedAt: 1, retainedBy: {} } } as unknown as SessionListState['byId'],
+      phase: 'ready',
+      projectionsBySession: {},
+    }
+    const { props } = fixture()
+    Object.assign(props as object, {
+      useSessions: (select: (value: SessionListState) => unknown) => select(emptySession),
+    })
+    const emptyView = render(<AgentTree parentId={parent} props={props} />)
+    expect(screen.getByText('0 subagents · 0 running')).toBeDefined()
+    expect(screen.queryByText('Loading agents…')).toBeNull()
+    emptyView.unmount()
+
+    const fromProjection: SessionListState = {
+      ids: [parent],
+      byId: {
+        [parent]: { id: parent, displayTitle: 'Parent', running: false, blank: false, updatedAt: 1, retainedBy: {} },
+      } as unknown as SessionListState['byId'],
+      phase: 'ready',
+      projectionsBySession: {
+        [parent]: {
+          state: 'ready',
+          error: null,
+          values: { subagentCatalog: [{ id: child, createdAt: 1, mode: 'unknown', label: 'Mystery' }] },
+        } as never,
+      },
+    }
+    Object.assign(props as object, {
+      useSessions: (select: (value: SessionListState) => unknown) => select(fromProjection),
+    })
+    render(<AgentTree parentId={parent} props={props} />)
+    expect(screen.getByText('1 subagents · 0 running')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Show agents' }))
+    expect(screen.getByText('Unknown')).toBeDefined()
+    expect(screen.queryByText('agents.mode.unknown')).toBeNull()
+  })
 })

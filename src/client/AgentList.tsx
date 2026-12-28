@@ -1,11 +1,11 @@
 /** On-demand direct-child catalogs; opening a row uses Harness subagent navigation. */
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { KanbanKey } from './locales.ts'
 import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps } from './contracts.ts'
-import { errorText, pendingBySession } from './board.ts'
+import { errorText, pendingBySession, projectionValue } from './board.ts'
 import { subagentCatalogs } from './agent-tree.ts'
 
 interface AgentListProps {
@@ -16,19 +16,10 @@ interface AgentListProps {
   readonly ancestors: readonly string[]
 }
 
-/**
- * Read one projection value, preferring the list row's summary block and
- * falling back to the per-Session projection snapshot DSH 0.2.x keeps for
- * summary-excluded keys (contextPressure, sessionStats).
- */
-function projectionValue<T>(sessions: SessionListState, summary: SessionSummary | undefined, key: string): T | undefined {
-  const summaryValues = summary?.projectionValues as Readonly<Record<string, unknown>> | undefined
-  const direct = summaryValues?.[key]
-  if (direct !== undefined) return direct as T
-  const snapshot = (sessions as unknown as {
-    projectionsBySession?: Readonly<Record<string, { values?: Readonly<Record<string, unknown>> }>>
-  }).projectionsBySession?.[summary?.id ?? '']
-  return snapshot?.values?.[key] as T | undefined
+function modeLabelKey(mode: string | undefined): KanbanKey {
+  if (mode === 'one-shot') return 'agents.mode.one-shot'
+  if (mode === 'continuable') return 'agents.mode.continuable'
+  return 'agents.mode.unknown'
 }
 
 /** 0.1.x hosts published `subagentsByParent`; 0.2.x removed it from the list snapshot. */
@@ -83,12 +74,12 @@ export function AgentList({ parentId, props, ancestors, managed = false, visible
           props.openSubagent({ parentSessionId: parentId, childSessionId: entry.id, mode })
         }}>{title}</button>
         <strong>{t(pending.has(entry.id) ? 'agents.waiting' : entry.activity === 'running' ? 'agents.running' : 'agents.inactive')}</strong>
-        <span className="dsk-agent-mode">{t(`agents.mode.${entry.mode}` as KanbanKey)}</span>
+        <span className="dsk-agent-mode">{t(modeLabelKey(entry.mode))}</span>
         <details className="dsk-agent-details"><summary>{t('agents.details')}</summary><div>
         <span>{model?.model === undefined ? t('agents.noModel') : t('agents.nextModel', { model: [model.provider, model.model].filter(Boolean).join('/') })}</span>
         {usage !== undefined && <span>{t('card.tokens', { count: String(usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens) })}</span>}
         {steps !== undefined && <span>{t('card.steps', { count: steps })}</span>}
-        {used !== undefined && pressure?.contextWindow !== undefined && pressure.contextWindow > 0 && <span>{t('card.context', { percent: Math.round(Math.min(100, used / pressure.contextWindow * 100)) })}</span>}
+        {used !== undefined && pressure?.contextWindow !== undefined && pressure.contextWindow > 0 && <span>{t('card.context', { percent: Math.round(Math.min(100, Math.max(0, used / pressure.contextWindow * 100))) })}</span>}
         {typeof preset === 'string' && <span>{t('agents.preset', { preset })}</span>}
         {goal !== undefined && <p>{t('agents.goal', { objective: goal.objective })} · {t(`goal.${goal.phase}` as KanbanKey)}</p>}
         {goal?.blockedReason !== undefined && <p className="dsk-failure">{goal.blockedReason.message}</p>}

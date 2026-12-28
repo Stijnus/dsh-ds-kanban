@@ -46,50 +46,87 @@ export interface SubagentCatalogLike {
 /** Loosely typed catalog map accepted by the projection (both host generations). */
 export type SubagentCatalogMapLike = Readonly<Record<string, SubagentCatalogLike>>
 
+const catalogCache = new WeakMap<SessionListState, SubagentCatalogMap>()
+
 /**
  * Rebuild the parent-addressed catalogs the tree walks. Harness 0.1.2-alpha
  * exposed `SessionListState.subagentsByParent`; 0.2.x carries the same rows on
- * each Session's `projectionValues.subagentCatalog`. Direct children only —
- * the 0.2.x row does not expose the depth the alpha catalog encoded, so
- * `hasChildren` stays false and the tree does not claim deeper ancestry.
+ * each Session's `projectionValues.subagentCatalog` (or `projectionsBySession`
+ * after an explicit refresh). Cached per immutable list snapshot so mounted
+ * cards share one projection pass.
  * @param sessions - live Client Session list.
  * @returns parent-id keyed catalogs in the shape the projection expects.
  */
 export function subagentCatalogs(sessions: SessionListState): SubagentCatalogMap {
   // A 0.1.2-alpha Host still publishes the whole map; prefer it when populated.
-  const legacy = (sessions as unknown as { subagentsByParent?: Record<string, unknown> }).subagentsByParent
+  const legacy = (sessions as unknown as { subagentsByParent?: Record<string, unknown> })?.subagentsByParent
   if (legacy !== undefined && Object.keys(legacy).length > 0) return legacy as unknown as SubagentCatalogMap
-  const catalogs: Record<string, { state: 'ready'; entries: SubagentCatalogEntry[] }> = {}
-  for (const id of Array.isArray(sessions?.ids) ? sessions.ids : []) {
-    const values = (sessions?.byId?.[id]?.projectionValues) as unknown as { subagentCatalog?: unknown } | undefined
-    const catalog = values?.subagentCatalog
-    if (!Array.isArray(catalog)) continue
-    const entries = (catalog as readonly Record<string, unknown>[]).flatMap(entry => {
-      const candidate = entry as { id?: unknown; label?: unknown; name?: unknown; mode?: unknown }
-      if (typeof candidate.id !== 'string') return []
-      // 0.2.x catalog rows are {id, createdAt, mode, label?, name?} and carry no
-      // activity flag, kind, or depth. Keep the catalog facts the tree and list
-      // render, and read live activity from the child's authoritative list row
-      // (the same snapshot the board projects) instead of defaulting to 0.
-      if (candidate.mode === 'external') return [] // external executions have no local Session to open
-      const child = sessions?.byId?.[candidate.id as SessionId]
-      const mode = candidate.mode === 'one-shot' || candidate.mode === 'continuable'
-        || candidate.mode === 'unknown' || candidate.mode === 'external'
-        ? candidate.mode
-        : undefined
-      return [{
-        id: candidate.id as SessionId,
-        kind: 'child' as const,
-        hasChildren: false,
-        activity: child?.running === true ? 'running' as const : 'inactive' as const,
-        ...(mode === undefined ? {} : { mode: mode as NonNullable<SubagentCatalogEntry['mode']> }),
-        ...(typeof candidate.label === 'string'
-          ? { label: candidate.label }
-          : typeof candidate.name === 'string' ? { label: candidate.name } : {}),
-      }]
-    })
-    catalogs[id] = { state: 'ready', entries }
+  if (typeof sessions === 'object' && sessions !== null) {
+    const cached = catalogCache.get(sessions)
+    if (cached !== undefined) return cached
   }
+  const projectionsBySession = (sessions as unknown as {
+    projectionsBySession?: Readonly<Record<string, {
+      state?: string
+      values?: Readonly<Record<string, unknown>>
+      error?: { readonly message?: string } | null
+    }>>
+  })?.projectionsBySession
+  const catalogs: Record<string, SubagentCatalogSnapshot> = {}
+  for (const id of Array.isArray(sessions?.ids) ? sessions.ids : []) {
+    const summaryValues = (sessions?.byId?.[id]?.projectionValues) as unknown as { subagentCatalog?: unknown } | undefined
+    const projection = projectionsBySession?.[id]
+    const catalog = summaryValues?.subagentCatalog ?? projection?.values?.subagentCatalog
+    if (Array.isArray(catalog)) {
+      const entries = (catalog as readonly unknown[]).flatMap(entry => {
+        if (typeof entry !== 'object' || entry === null) return []
+        const candidate = entry as { id?: unknown; label?: unknown; name?: unknown; mode?: unknown }
+        if (typeof candidate.id !== 'string') return []
+        // 0.2.x catalog rows are {id, createdAt, mode, label?, name?} and carry no
+        // activity flag, kind, or depth. Keep the catalog facts the tree and list
+        // render, and read live activity from the child's authoritative list row
+        // (the same snapshot the board projects) instead of defaulting to 0.
+        if (candidate.mode === 'external') return [] // external executions have no local Session to open
+        const child = sessions?.byId?.[candidate.id as SessionId]
+        const mode = candidate.mode === 'one-shot' || candidate.mode === 'continuable'
+          || candidate.mode === 'unknown' || candidate.mode === 'external'
+          ? candidate.mode
+          : undefined
+        return [{
+          id: candidate.id as SessionId,
+          kind: 'child' as const,
+          hasChildren: false,
+          activity: child?.running === true ? 'running' as const : 'inactive' as const,
+          ...(mode === undefined ? {} : { mode: mode as NonNullable<SubagentCatalogEntry['mode']> }),
+          ...(typeof candidate.label === 'string'
+            ? { label: candidate.label }
+            : typeof candidate.name === 'string' ? { label: candidate.name } : {}),
+        }]
+      })
+      catalogs[id] = { state: 'ready', entries }
+      continue
+    }
+    if (projection?.state === 'loading') {
+      catalogs[id] = { state: 'loading', entries: [] }
+      continue
+    }
+    if (projection?.state === 'error') {
+      catalogs[id] = {
+        state: 'error',
+        entries: [],
+        error: projection.error?.message !== undefined ? { message: projection.error.message } : null,
+      }
+      continue
+    }
+    // On 0.2.x+, a ready session row without a subagentCatalog array (such as a
+    // brand-new blank or cold session with no subagents) has no catalog stream
+    // to open; treat it as an empty ready catalog rather than permanently
+    // advertising "Loading agents… (partial)".
+    if (sessions?.phase === 'ready' && sessions?.byId?.[id] !== undefined) {
+      catalogs[id] = { state: 'ready', entries: [] }
+    }
+  }
+  if (typeof sessions === 'object' && sessions !== null) catalogCache.set(sessions, catalogs)
   return catalogs
 }
 

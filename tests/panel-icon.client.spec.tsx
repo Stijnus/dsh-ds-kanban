@@ -72,4 +72,27 @@ describe('panel icon attention badge', () => {
     expect(view.container.querySelector('.dsk-panel-badge')).toBeNull()
     expect(view.container.querySelector('svg')).not.toBeNull()
   })
+
+  it('excludes archived attention tasks unless includeArchived is enabled', () => {
+    const archivedId = sid('archived-wait')
+    const base = panelProps(
+      sessions([{ id: archivedId, displayTitle: 'Archived task', running: false, blank: false, updatedAt: 1, retainedBy: {} }]),
+      new Map([[archivedId, { pendingInteraction: { kind: 'approval', key: 'approval:2', sessionId: archivedId } }]]),
+    )
+    const withArchived = {
+      ...base,
+      useWorkspaces: (select: (snapshot: WorkspaceSnapshot) => unknown) =>
+        select({ ...workspaces([archivedId]), archivedSessionIds: [archivedId] }),
+    } as unknown as PanelIconProps
+    const hidden = render(<PanelIcon {...withArchived} />)
+    expect(hidden.container.querySelector('.dsk-panel-badge')).toBeNull()
+    hidden.unmount()
+
+    const shown = render(<PanelIcon {...{
+      ...withArchived,
+      useKanbanSettings: (select: (snapshot: { value: typeof DEFAULT_SETTINGS }) => unknown) =>
+        select({ value: { ...DEFAULT_SETTINGS, includeArchived: true } }),
+    } as unknown as PanelIconProps} />)
+    expect(shown.container.querySelector('.dsk-panel-badge')?.textContent).toBe('1')
+  })
 })

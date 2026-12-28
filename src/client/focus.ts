@@ -25,7 +25,7 @@ export function useModalFocus<T extends HTMLElement>(): RefObject<T> {
       if (event.shiftKey && (document.activeElement === first || document.activeElement === container || !container.contains(document.activeElement))) {
         event.preventDefault()
         last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
         event.preventDefault()
         first.focus()
       }
@@ -33,7 +33,7 @@ export function useModalFocus<T extends HTMLElement>(): RefObject<T> {
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      opener?.focus()
+      if (opener !== null && opener.isConnected) opener.focus()
     }
   }, [])
   return ref

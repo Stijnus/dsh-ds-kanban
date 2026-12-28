@@ -56,6 +56,7 @@ function relativeTime(time: number, t: KanbanBoardProps['t'], now: number = Date
 
 /** Format one instant under the operator's relative/absolute preference. */
 function timeLabel(time: number, settings: KanbanSettings, t: KanbanBoardProps['t'], now?: number): string {
+  if (!Number.isFinite(time)) return t('unavailable')
   if (settings.timeMode === 'relative') return relativeTime(time, t, now)
   // Short styles keep an absolute stamp inside a card or rail row.
   return new Date(time).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
@@ -96,7 +97,7 @@ function saveFile(name: string, type: string, content: string): void {
   anchor.href = url
   anchor.download = name
   anchor.click()
-  URL.revokeObjectURL(url)
+  setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
 }
 
 function statusKey(column: BoardColumn): `status.${BoardColumn}` {
@@ -133,8 +134,9 @@ export const TaskCard = memo(function TaskCard({ card, settings, props, now }: C
     event.preventDefault()
     const index = BOARD_COLUMNS.indexOf(card.column)
     const direction = event.key === 'ArrowRight' ? 1 : -1
+    const scope = event.currentTarget.closest('.dsk-columns') ?? document
     for (let target = index + direction; target >= 0 && target < BOARD_COLUMNS.length; target += direction) {
-      const next = document.querySelector<HTMLElement>(`[data-card-column="${BOARD_COLUMNS[target]}"]`)
+      const next = scope.querySelector<HTMLElement>(`[data-card-column="${BOARD_COLUMNS[target]}"]`)
       if (next === null) continue
       next.focus()
       break
@@ -223,8 +225,12 @@ export const TaskCard = memo(function TaskCard({ card, settings, props, now }: C
           }}><IconStopFill16 size={14} /></button>}
           {!card.archived && <button type="button" aria-label={t('card.archive')} title={t('card.archive')} onClick={(event) => {
             event.stopPropagation()
-            if (!window.confirm(t('card.confirmArchive', { title: card.title }))) return
-            void props.archiveTask(card.id as SessionId).catch(reportFailure)
+            const confirmKey = card.running ? 'card.confirmArchiveRunning' : 'card.confirmArchive'
+            if (!window.confirm(t(confirmKey, { title: card.title }))) return
+            const archive = card.running
+              ? props.archiveTask(card.id as SessionId, { stopActivity: true })
+              : props.archiveTask(card.id as SessionId)
+            void archive.catch(reportFailure)
           }}><IconArchiveOutline20 size={14} /></button>}
         </div>
       </div>
@@ -320,9 +326,9 @@ interface CatchUpProps {
 function CatchUpRail({ cards, settings, props, now }: CatchUpProps) {
   const { t } = props
   const [collapsed, setCollapsed] = useState(false)
-  const [limit, setLimit] = useState(CATCH_UP_LIMIT)
+  const [showAll, setShowAll] = useState(false)
   const titleId = useId()
-  const visible = cards.slice(0, limit)
+  const visible = showAll ? cards : cards.slice(0, CATCH_UP_LIMIT)
   const hidden = cards.length - visible.length
   return (
     <section className="dsk-catchup" aria-labelledby={titleId}>
@@ -330,7 +336,7 @@ function CatchUpRail({ cards, settings, props, now }: CatchUpProps) {
         <h2 id={titleId}>{t('catchup.title')}</h2>
         <span className="dsk-catchup-count">{t('catchup.count', { count: cards.length })}</span>
         {!collapsed && hidden > 0 && (
-          <button type="button" className="dsk-catchup-all" onClick={() => { setLimit(cards.length) }}>
+          <button type="button" className="dsk-catchup-all" onClick={() => { setShowAll(true) }}>
             {t('catchup.showAll', { count: cards.length })}
           </button>
         )}
@@ -352,6 +358,7 @@ function CatchUpRail({ cards, settings, props, now }: CatchUpProps) {
           // both are already on the card, so the rail never paraphrases work.
           const what = card.failure ?? card.goal?.goal.objective
           const at = card.finishedAt ?? card.updatedAt
+          const validAt = Number.isFinite(at)
           return <li key={card.id}>
             <button
               className="dsk-catchup-card"
@@ -360,14 +367,16 @@ function CatchUpRail({ cards, settings, props, now }: CatchUpProps) {
               onClick={() => { props.openTask(card.id as SessionId) }}
             >
               <strong>{card.title}</strong>
-              <span className="dsk-catchup-meta" title={meta.join(' · ')}>{meta.join(' · ')}</span>
+              {meta.length > 0 && (
+                <span className="dsk-catchup-meta" title={meta.join(' · ')}>{meta.join(' · ')}</span>
+              )}
               {what !== undefined && what !== '' && (
                 <span className="dsk-catchup-what" title={what}>{what}</span>
               )}
               <time
                 className="dsk-catchup-time"
-                dateTime={new Date(at).toISOString()}
-                title={new Date(at).toLocaleString()}
+                dateTime={validAt ? new Date(at).toISOString() : undefined}
+                title={validAt ? new Date(at).toLocaleString() : undefined}
               >
                 {card.finishedAt !== undefined
                   ? t('card.finishedAgo', { time: timeLabel(at, settings, t, now) })
@@ -387,6 +396,7 @@ function NewTaskModal({ props, workspaces }: {
 }) {
   const { t } = props
   const dialogRef = useModalFocus<HTMLElement>()
+  const mounted = useRef(true)
   const [workspace, setWorkspace] = useState('')
   const [preset, setPreset] = useState('')
   const [title, setTitle] = useState('')
@@ -394,6 +404,10 @@ function NewTaskModal({ props, workspaces }: {
   const [presets, setPresets] = useState<readonly PresetOption[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   useEffect(() => {
     let active = true
     void props.listPresets().then(rows => { if (active) setPresets(rows) }).catch(() => {})
@@ -413,12 +427,16 @@ function NewTaskModal({ props, workspaces }: {
       })
       props.actions.setNewTaskOpen(false)
     } catch (cause) {
-      setError(errorText(cause))
+      if (mounted.current) setError(errorText(cause))
     } finally {
-      setBusy(false)
+      if (mounted.current) setBusy(false)
     }
   }
-  return <div className="dsk-modal-backdrop" role="presentation">
+  return <div
+    className="dsk-modal-backdrop"
+    role="presentation"
+    onClick={event => { if (event.target === event.currentTarget && !busy) props.actions.setNewTaskOpen(false) }}
+  >
     <section className="dsk-modal" role="dialog" aria-modal="true" aria-labelledby="dsk-new-title" ref={dialogRef} tabIndex={-1}>
       <h2 id="dsk-new-title">{t('new.title')}</h2>
       <label>{t('new.workspace')}<select value={workspace} onChange={event => { setWorkspace(event.target.value) }}>
@@ -478,11 +496,16 @@ export function KanbanBoard(props: KanbanBoardProps) {
   const presetModels = useMemo(() => [...new Set(allCards.flatMap(card =>
     [card.preset, card.provider, card.model].filter((value): value is string => value !== undefined),
   ))].sort(), [allCards])
+  const hasSelectedWorkspace = settings.workspace === ''
+    || workspaces.items.some(item => item.workspaceId === settings.workspace)
+  const hasSelectedPresetModel = settings.presetModel === ''
+    || presetModels.includes(settings.presetModel)
   // The board is a panel page, so it is always mounted while its panel is
   // selected; Escape only dismisses the new-task dialog.
   useEffect(() => {
+    if (!newTaskOpen) return
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && newTaskOpen) props.actions.setNewTaskOpen(false)
+      if (event.key === 'Escape') props.actions.setNewTaskOpen(false)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => { document.removeEventListener('keydown', onKeyDown) }
@@ -495,7 +518,14 @@ export function KanbanBoard(props: KanbanBoardProps) {
     void props.setSetting(field, value).catch(reportFailure)
   }
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === '/' && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) {
+    if (newTaskOpen || event.ctrlKey || event.metaKey || event.altKey) return
+    const target = event.target
+    if (
+      event.key === '/'
+      && !(target instanceof HTMLInputElement)
+      && !(target instanceof HTMLTextAreaElement)
+      && !(target instanceof HTMLElement && target.isContentEditable)
+    ) {
       event.preventDefault()
       searchRef.current?.focus()
     }
@@ -546,10 +576,10 @@ export function KanbanBoard(props: KanbanBoardProps) {
       </section>
       <section className="dsk-filters">
         <label className="dsk-search"><span>{props.t('filters.search')}</span><input ref={searchRef} type="search" value={search} placeholder={props.t('filters.searchPlaceholder')} onChange={event => { setSearch(event.target.value) }} /></label>
-        <label><span>{props.t('filters.workspace')}</span><select value={settings.workspace} onChange={event => { set('workspace', event.target.value) }}><option value="">{props.t('filters.allWorkspaces')}</option>{workspaces.items.map(item => <option key={item.workspaceId} value={item.workspaceId}>{item.title}</option>)}</select></label>
+        <label><span>{props.t('filters.workspace')}</span><select value={settings.workspace} onChange={event => { set('workspace', event.target.value) }}><option value="">{props.t('filters.allWorkspaces')}</option>{!hasSelectedWorkspace && <option value={settings.workspace}>{settings.workspace}</option>}{workspaces.items.map(item => <option key={item.workspaceId} value={item.workspaceId}>{item.title}</option>)}</select></label>
         <label><span>{props.t('filters.status')}</span><select value={settings.status} onChange={event => { set('status', event.target.value) }}><option value="">{props.t('filters.allStatuses')}</option><option value="attention">{props.t('filters.attention')}</option>{BOARD_COLUMNS.map(column => <option key={column} value={column}>{props.t(`column.${column}`)}</option>)}</select></label>
         <details className="dsk-view-options"><summary>{props.t('filters.options')}</summary><div className="dsk-options-grid">
-        <label><span>{props.t('filters.presetModel')}</span><select value={settings.presetModel} onChange={event => { set('presetModel', event.target.value) }}><option value="">{props.t('filters.allPresetModels')}</option>{presetModels.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label><span>{props.t('filters.presetModel')}</span><select value={settings.presetModel} onChange={event => { set('presetModel', event.target.value) }}><option value="">{props.t('filters.allPresetModels')}</option>{!hasSelectedPresetModel && <option value={settings.presetModel}>{settings.presetModel}</option>}{presetModels.map(value => <option key={value}>{value}</option>)}</select></label>
         <label><span>{props.t('filters.sort')}</span><select value={settings.sort} onChange={event => { set('sort', event.target.value as SortOrder) }}>{SORT_ORDERS.map(value => <option key={value} value={value}>{props.t(`sort.${value}`)}</option>)}</select></label>
         <label><span>{props.t('filters.density')}</span><select value={settings.density} onChange={event => { set('density', event.target.value as Density) }}>{DENSITIES.map(value => <option key={value} value={value}>{props.t(`density.${value}`)}</option>)}</select></label>
         <label><span>{props.t('filters.time')}</span><select value={settings.timeMode} onChange={event => { set('timeMode', event.target.value as TimeMode) }}>{TIME_MODES.map(value => <option key={value} value={value}>{props.t(`time.${value}`)}</option>)}</select></label>

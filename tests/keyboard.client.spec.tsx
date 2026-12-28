@@ -232,4 +232,65 @@ describe('focused board layout', () => {
     expect(document.querySelector('.dsk-column')?.getAttribute('data-column')).toBe('running')
     expect(document.querySelector('.dsk-view-options')?.hasAttribute('open')).toBe(false)
   })
+
+  it('keeps stale workspace and preset/model filters visible so they can be cleared', () => {
+    const setSetting = vi.fn(async () => {})
+    const props = boardProps({}, {}, {
+      setSetting,
+      useKanbanSettings: (select: (value: unknown) => unknown) => select({
+        value: { ...DEFAULT_SETTINGS, workspace: 'deleted-ws', presetModel: 'retired-model' },
+        mode: 'host',
+      }),
+    })
+    render(<KanbanBoard {...props} />)
+    const workspaceSelect = screen.getByLabelText('filters.workspace') as HTMLSelectElement
+    const presetSelect = screen.getByLabelText('filters.presetModel') as HTMLSelectElement
+    expect(workspaceSelect.value).toBe('deleted-ws')
+    expect(presetSelect.value).toBe('retired-model')
+    fireEvent.change(workspaceSelect, { target: { value: '' } })
+    expect(setSetting).toHaveBeenCalledWith('workspace', '')
+  })
+
+  it('asks for stopActivity confirmation when archiving a running task', async () => {
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    const archiveTask = vi.fn(async () => {})
+    const props = boardProps({}, {}, { archiveTask })
+    const runningCard: BoardCard = {
+      id: 'run-1', title: 'Running', column: 'running', archived: false,
+      running: true, waiting: false, updatedAt: Date.now(), blank: false,
+    }
+    render(<TaskCard card={runningCard} settings={DEFAULT_SETTINGS} props={props} />)
+    fireEvent.click(screen.getByRole('button', { name: 'card.archive' }))
+    expect(confirm).toHaveBeenCalledWith('card.confirmArchiveRunning')
+    await waitFor(() => expect(archiveTask).toHaveBeenCalledWith('run-1', { stopActivity: true }))
+  })
+
+  it('does not steal focus with / while the new-task modal is open', () => {
+    render(<KanbanBoard {...boardProps({ newTaskOpen: true }, {})} />)
+    const dialog = screen.getByRole('dialog')
+    const cancelBtn = within(dialog).getByRole('button', { name: 'new.cancel' })
+    cancelBtn.focus()
+    fireEvent.keyDown(cancelBtn, { key: '/' })
+    expect(document.activeElement).toBe(cancelBtn)
+  })
+
+  it('scopes ArrowRight card navigation to the current workspace group', () => {
+    const props = boardProps({}, {})
+    const view = render(<>
+      <div className="dsk-columns">
+        <TaskCard card={card('g1-inbox', 'inbox')} settings={DEFAULT_SETTINGS} props={props} />
+        <TaskCard card={card('g1-ready', 'ready')} settings={DEFAULT_SETTINGS} props={props} />
+      </div>
+      <div className="dsk-columns">
+        <TaskCard card={card('g2-inbox', 'inbox')} settings={DEFAULT_SETTINGS} props={props} />
+        <TaskCard card={card('g2-ready', 'ready')} settings={DEFAULT_SETTINGS} props={props} />
+      </div>
+    </>)
+    const g2Inbox = view.container.querySelector<HTMLElement>('[data-card-id="g2-inbox"]')!
+    const g2Ready = view.container.querySelector<HTMLElement>('[data-card-id="g2-ready"]')!
+    g2Inbox.focus()
+    fireEvent.keyDown(g2Inbox, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(g2Ready)
+  })
 })

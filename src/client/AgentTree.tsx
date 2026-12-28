@@ -1,5 +1,5 @@
 /** Card-level descendant totals remain live while the hierarchy is collapsed. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionStatusProps } from './contracts.ts'
 import type { KanbanBoardProps } from './contracts.ts'
@@ -17,21 +17,26 @@ export function AgentTree({ parentId, props }: { readonly parentId: SessionId; r
   const pending = pendingBySession(status)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<AgentFilter>('all')
-  const tree = projectAgentTree(parentId, catalogs, pending, filter)
+  const tree = useMemo(
+    () => projectAgentTree(parentId, catalogs, pending, filter),
+    [parentId, catalogs, pending, filter],
+  )
+  const parentKey = useMemo(() => [...tree.parents].join('\0'), [tree.parents])
   const observed = useRef(new Set<SessionId>())
   const { setSubagentCatalogOpen, t } = props
   useEffect(() => {
+    const parents = new Set<SessionId>(parentKey === '' ? [] : parentKey.split('\0') as SessionId[])
     for (const id of observed.current) {
-      if (tree.parents.has(id)) continue
+      if (parents.has(id)) continue
       setSubagentCatalogOpen(id, false)
       observed.current.delete(id)
     }
-    for (const id of tree.parents) {
+    for (const id of parents) {
       if (observed.current.has(id)) continue
       observed.current.add(id)
       setSubagentCatalogOpen(id, true)
     }
-  }, [tree.parents, setSubagentCatalogOpen])
+  }, [parentKey, setSubagentCatalogOpen])
   useEffect(() => () => {
     for (const id of observed.current) setSubagentCatalogOpen(id, false)
     observed.current.clear()

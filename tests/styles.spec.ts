@@ -15,10 +15,12 @@ describe('accessible and responsive styles', () => {
     }
   })
 
-  it('reserves the macOS frame top clearance on the board header', () => {
+  it('reserves the macOS frame top clearance and leading clearance on the board header', () => {
     expect(styles).toContain(
       "[data-platform='darwin'] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}",
     )
+    expect(styles).toContain('var(--dsh-frame-leading-clearance,0px)')
+    expect(styles).toContain("[data-windows-titlebar] .dsk-topbar")
   })
 })
 

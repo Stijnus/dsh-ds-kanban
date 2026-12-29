@@ -37,7 +37,7 @@ DS Kanban turns your DeepSeek Harness sessions into a live operations board. It 
 
 | Requirement | Details |
 | --- | --- |
-| DeepSeek Harness | Harness Web **`>=0.2.2-rc.5 <0.3.0`**. The client integration uses the 0.2.2 sidebar panel, main page, and `uiWorkspace` navigation surfaces; it is built and tested against the published `0.2.2-rc.5` client contracts. Older `0.1.x` and `0.2.x` clients before `0.2.2-rc.5` are not supported. |
+| DeepSeek Harness | Harness Web **`>=0.4.0-rc.1 <0.5.0-0`**. The client integration uses the sidebar panel, main page, and `uiWorkspace` navigation surfaces, and is built and tested against the published `0.4.0-rc.1` client contracts. |
 | Profile | A profile that boots the Web client (`@deepseek-ai/dsh-web-app`) — for example the `web` profile used by `dsh web`, or your desktop profile. |
 | Browser | Any current browser engine with `localStorage` and modern CSS. The board runs inside the Harness Web UI and inherits its theme. |
 | Build toolchain | Only needed to build from source: Node `^22.19.0 || >=24.0.0` and pnpm 11. |

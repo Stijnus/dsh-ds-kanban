@@ -37,7 +37,7 @@ DS Kanban 把 DeepSeek Harness 会话变成一块实时操作看板。它是一�
 
 | 要求 | 说明 |
 | --- | --- |
-| DeepSeek Harness | Harness Web **`>=0.2.2-rc.5 <0.3.0`**。客户端集成使用 0.2.2 的侧边栏面板、主页面和 `uiWorkspace` 导航接口，并针对已发布的 `0.2.2-rc.5` Client 接口进行构建与测试。不支持较旧的 `0.1.x` 客户端以及 `0.2.2-rc.5` 之前的 `0.2.x` 客户端。 |
+| DeepSeek Harness | Harness Web **`>=0.4.0-rc.1 <0.5.0-0`**。客户端集成使用侧边栏面板、主页面和 `uiWorkspace` 导航接口，并针对已发布的 `0.4.0-rc.1` Client 接口进行构建与测试。 |
 | Profile | 一个启动 Web 客户端（`@deepseek-ai/dsh-web-app`）的 profile，例如 `dsh web` 使用的 `web` profile，或你的桌面 profile。 |
 | 浏览器 | 支持 `localStorage` 和现代 CSS 的当前浏览器引擎。看板运行在 Harness Web UI 内，并继承其主题。 |
 | 构建工具链 | 仅从源码构建时需要：Node `^22.19.0 || >=24.0.0` 和 pnpm 11。 |

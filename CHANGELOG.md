@@ -2,6 +2,16 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.6 — 2026-12-29
+
+### Changed
+
+- Support DeepSeek Harness 0.4.0-rc.1: `engines.dsh` now accepts
+  `>=0.4.0-rc.1 <0.5.0-0`, and the client injects the colon-form
+  `remote:agentPresets` service key.
+- Verified the rebuilt client against the 0.4 client contracts; typecheck and
+  all 110 tests pass.
+
 ## 0.4.5 — 2026-12-28
 
 ### Fixed

@@ -34,7 +34,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** Services the browser plugin consumes. */
 export const inject = [
   'slots', 'sessions', 'workspaces', 'locale', 'connection', 'remote',
-  'remote.agentPresets', 'uiWorkspace',
+  'remote:agentPresets', 'uiWorkspace',
 ]
 
 /**

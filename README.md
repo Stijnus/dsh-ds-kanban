@@ -82,7 +82,14 @@ A git install fetches sources, so pnpm runs the package's `prepare` build. pnpm 
 
 ### Option 4 — Plugins UI (local package)
 
-Extract the release tarball, then use **Plugins → Add plugin** in Harness and select the extracted package directory. This links the local copy rather than downloading a registry package; rebuild and relink after changing it.
+Extract the release tarball, install its runtime dependencies in the extracted directory, and then use **Plugins → Add plugin** in Harness and select that directory:
+
+```bash
+cd <extracted-package-directory>
+pnpm install --prod --ignore-scripts
+```
+
+A local directory is linked, not installed, so pnpm does not install its dependencies automatically; without `@deepseek-ai/schemastery` in the directory's own `node_modules` the bundle row fails to activate with `Cannot find package '@deepseek-ai/schemastery'`. `--ignore-scripts` skips the `prepare` build because the tarball already ships the built Host and client bundles. This links the local copy rather than downloading a registry package; rebuild and relink after changing it.
 
 ### Option 5 — Plugin market index
 

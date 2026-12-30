@@ -82,7 +82,14 @@ git 安装拉取的是源码，因此 pnpm 会运行包的 `prepare` 构建。pn
 
 ### 方式四 —— Plugins 界面（本地包）
 
-解压发布 tarball，然后在 Harness 中使用 **Plugins → Add plugin** 选择解压后的包目录。该方式链接本地副本，而不是下载 registry 包；修改后需要重新构建并重新链接。
+解压发布 tarball，在解压目录中安装运行时依赖，然后在 Harness 中使用 **Plugins → Add plugin** 选择该目录：
+
+```bash
+cd <解压后的包目录>
+pnpm install --prod --ignore-scripts
+```
+
+本地目录采用链接方式，pnpm 不会自动安装它的依赖；如果该目录自己的 `node_modules` 中没有 `@deepseek-ai/schemastery`，bundle 行会因 `Cannot find package '@deepseek-ai/schemastery'` 而无法激活。`--ignore-scripts` 会跳过 `prepare` 构建，因为 tarball 已包含构建好的 Host 与 Client bundle。该方式链接本地副本，而不是下载 registry 包；修改后需要重新构建并重新链接。
 
 ### 方式五 —— 插件市场索引
 

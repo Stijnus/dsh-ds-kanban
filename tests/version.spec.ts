@@ -190,4 +190,25 @@ describe('cached version probe', () => {
     await expect(probe()).resolves.toMatchObject({ status: 'up-to-date', latest: '0.4.7' })
     expect(fetchImpl).toHaveBeenCalled()
   })
+
+  it('re-reads the installed version on a cached registry answer', async () => {
+    let current = '0.4.7'
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { version: '0.4.8' }))
+    const probe = createVersionProbe({
+      ...base,
+      current: () => current,
+      now: () => 1_000,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    })
+    const first = await probe()
+    expect(first.current).toBe('0.4.7')
+    expect(first.status).toBe('update-available')
+    current = '0.4.8'
+    const second = await probe()
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(second.current).toBe('0.4.8')
+    expect(second.latest).toBe('0.4.8')
+    expect(second.status).toBe('up-to-date')
+    expect(second.checkedAt).toBe(first.checkedAt)
+  })
 })

@@ -101,7 +101,7 @@ export function apply(ctx: Context): void {
     const identity = readPackageIdentity()
     const probe = createVersionProbe({
       name: identity.name,
-      current: identity.version,
+      current: () => readPackageIdentity().version,
       repository: REPOSITORY_URL,
     })
     const register = (): (() => void) => {

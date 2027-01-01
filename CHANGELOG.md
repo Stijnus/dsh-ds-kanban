@@ -2,6 +2,16 @@
 
 All notable changes to this plugin are documented in this file.
 
+## 0.4.7 — 2027-01-01
+
+### Fixed
+
+- **Sidebar attention count no longer covers the panel glyph.** The count moved
+  from an icon overlay into the sidebar's `sidebar.panellist.trailing` slot:
+  the expanded row shows a compact warning pill at its end, the collapsed rail
+  shows a small dot, and the localized sentence stays on the row button as its
+  accessible description. Typecheck and all 112 tests pass.
+
 ## 0.4.6 — 2026-12-29
 
 ### Changed

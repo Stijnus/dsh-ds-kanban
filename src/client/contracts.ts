@@ -77,17 +77,23 @@ export type KanbanBoardProps = PropsRuntime<'shell.overlay'>
   & Omit<KanbanInjected, 'hooks'>
   & PropsLocale<'dsKanban'>
 
+/** Sidebar panel-icon props: the icon owner share. */
+export type PanelIconProps = {
+  readonly size?: number
+  readonly active?: boolean
+}
+
 /**
- * Sidebar panel-icon props: the icon owner share plus the hooks, locale, and
- * Session facts the attention badge projects. The vendored 0.1.2 typings omit
- * `sidebar.panellist`, so the root runtime kit comes from the footer slot's
- * structurally compatible standard props.
+ * Sidebar panel-trailing props: the row state plus the hooks, locale, and
+ * Session facts the attention count projects. The vendored 0.1.2 typings omit
+ * `sidebar.panellist.trailing`, so the root runtime kit comes from the footer
+ * slot's structurally compatible standard props.
  */
-export type PanelIconProps =
+export type PanelCountProps =
   Pick<PropsRuntime<'sidebar.footer.action'>, 'useSessions' | 'useWorkspaces'>
   & PropsHooks<Pick<KanbanHooks, 'runtime' | 'kanbanSettings'>>
   & PropsLocale<'dsKanban'>
-  & { readonly size?: number; readonly active?: boolean }
+  & { readonly wide?: boolean; readonly active?: boolean }
 
 /** Narrow Workspace form ids without exposing a raw string to Host calls. */
 export function workspaceId(value: string): WorkspaceId | undefined {

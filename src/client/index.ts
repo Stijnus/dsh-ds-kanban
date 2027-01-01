@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { TaskCreator, archiveSession, cancelSession, fetchPresets } from './actions.ts'
 import type { KanbanInjected, PresetOption, SessionNavigator } from './contracts.ts'
 import { KanbanBoard } from './KanbanBoard.tsx'
-import { PanelIcon } from './PanelIcon.tsx'
+import { PanelCount, PanelIcon } from './PanelIcon.tsx'
 import { en, zh, type KanbanKey } from './locales.ts'
 import { createRuntimeSource } from './runtime.ts'
 import { createCompletionSource } from './completion.ts'
@@ -157,7 +157,14 @@ export function apply(ctx: Context): void {
     order: 25,
     label: () => t('title'),
     locale: 'dsKanban',
-    // The badge projects the live attention count while the board is closed.
-    inject: () => ({ hooks: { runtime, kanbanSettings: settings } }),
   }, PanelIcon))
+
+  // The count belongs in the row's trailing slot, as the sidebar's slot
+  // contract prescribes for counts; an icon overlay would cover the glyph.
+  unlisted.inject('sidebar.panellist.trailing', () => unlisted.register({
+    name: 'sidebar.panellist.trailing',
+    id: 'ds-kanban',
+    locale: 'dsKanban',
+    inject: () => ({ hooks: { runtime, kanbanSettings: settings } }),
+  }, PanelCount))
 }

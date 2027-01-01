@@ -6,8 +6,9 @@ export const styles = String.raw`
 .dsk-root button:hover{background:var(--dsw-alias-button-tool-bar-hover)}
 .dsk-root button:focus-visible,.dsk-root input:focus-visible,.dsk-root select:focus-visible,.dsk-root textarea:focus-visible,.dsk-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dsk-root button:disabled{cursor:not-allowed;opacity:.55}
-.dsk-panel-mark{position:relative;display:inline-flex;align-items:center;justify-content:center}
-.dsk-panel-badge{position:absolute;top:-7px;right:-9px;box-sizing:border-box;min-width:14px;height:14px;border-radius:7px;padding:0 3px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted);font-size:9px;font-weight:600;line-height:14px;font-variant-numeric:tabular-nums;text-align:center}
+.dsk-panel-count{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:16px;height:16px;border-radius:999px;padding:0 4px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-inverted);font-size:10px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums;text-align:center}
+.dsk-panel-count:not([data-wide]){width:6px;min-width:6px;height:6px;padding:0;border-radius:50%;font-size:0;line-height:0}
+.dsk-panel-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dsk-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px 16px calc(24px + var(--dsh-frame-leading-clearance,0px));border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
 [data-platform='darwin'] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}
 [data-windows-titlebar] .dsk-topbar{padding-top:calc(16px + var(--dsh-frame-top-clearance,0px))}

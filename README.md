@@ -136,7 +136,7 @@ Restart the profile. The board stops loading; Harness sessions, workspaces, and 
 2. Cards appear immediately from your live Harness sessions. A task that is executing lands in **Running**; one waiting on an approval or answer lands in **Waiting**.
 3. Select **New task**, choose a workspace (and optionally a preset), write the prompt, and create it. The real Harness session is created and opened.
 4. Click any card to open its underlying session. Drag a blank card between **Inbox** and **Ready** to order work that has not started.
-5. Use the sidebar badge to spot tasks that need you; its tooltip reports the count.
+5. Use the attention count at the end of the **DS Kanban** sidebar row to spot tasks that need you; the collapsed rail marks it with a small dot.
 
 ## Usage
 
@@ -255,7 +255,7 @@ Harness `0.2.x` publishes direct child sessions, so the tree is one level deep t
 
 When Harness publishes a durable goal, the card shows its phase, objective, rounds used against the cap, and any blocker explanation. Rounds measure continuation usage, not percentage complete. An active goal can still be idle, and the projection does not expose whether automatic continuation is armed — open the session to use its goal controls.
 
-The attention badge on the sidebar icon counts top-level tasks that need attention, regardless of the board's filters. Reasons, in priority order:
+The attention count at the end of the **DS Kanban** sidebar row counts top-level tasks that need attention, regardless of the board's filters. The collapsed rail marks the same attention with a small dot. Reasons, in priority order:
 
 | Reason | Trigger |
 | --- | --- |
@@ -405,7 +405,7 @@ src/
     ├── locales.ts        English and Chinese dictionaries
     ├── styles.ts         Theme-token stylesheet
     ├── icons.tsx         Vendored Harness-style icons
-    └── PanelIcon.tsx     Sidebar mark plus attention badge
+    └── PanelIcon.tsx     Sidebar mark and attention count
 tests/                    Vitest specs, jsdom component tests, runtime bench
 cordis.patch.yml          Bundle patch: inserts the Host plugin row
 ```
@@ -415,7 +415,7 @@ cordis.patch.yml          Bundle patch: inserts the Host plugin row
 ### How it works
 
 - **No second task store.** `board.ts` projects cards from the authoritative Session list, Workspace snapshot, pending-interaction status, per-session runtime faces, and optional projections (goal, model, token usage, context pressure). It never writes those facts.
-- **Two shell contributions.** The client registers one `sidebar.panellist` item (checklist icon plus attention badge) and one `main` page (the board). The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available.
+- **Three shell contributions.** The client registers a `sidebar.panellist` item (the checklist icon), its matching `sidebar.panellist.trailing` attention count, and a `main` page (the board). The count sits at the end of the expanded row and shows as a dot in the collapsed rail, so it never covers the glyph. The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available.
 - **No routes or polling.** All mutations reuse existing authenticated Harness services: session create/retain/rename/prompt/cancel, `uiWorkspace` navigation, workspace archive, agent-preset selection, and session refresh. The Host adds only a best-effort settings registration.
 - **Harness 0.2.2 surfaces.** Session selection goes through `uiWorkspace`, a newly created Session is retained while the create flow configures it, agent catalogs come from projection values, queue length comes from pending submissions, and context/step metrics fall back to per-Session projection snapshots. Legacy host generations still use their parent-addressed catalog map and retain/queue fields.
 - **Lifecycle-owned resources.** Session subscriptions, slot registrations, locale dictionaries, and the injected stylesheet are removed when the plugin scope is disposed; component subscriptions release their settings listeners.
@@ -426,7 +426,7 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the ownership and data-flow notes a
 
 ### Tests
 
-The suite covers projection and column precedence, filtering and sorting, statistics, settings decoding and schema registration, runtime subscription identity and disposal, task creation, export shape and locale completeness, keyboard and focus behaviour, panel badge counts, agent trees, and supervision states. The browser-bundle test reads `lib/client.js` and rejects removed or unexpected module references.
+The suite covers projection and column precedence, filtering and sorting, statistics, settings decoding and schema registration, runtime subscription identity and disposal, task creation, export shape and locale completeness, keyboard and focus behaviour, panel attention counts, agent trees, and supervision states. The browser-bundle test reads `lib/client.js` and rejects removed or unexpected module references.
 
 ### Releases
 

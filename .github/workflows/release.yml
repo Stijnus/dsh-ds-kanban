@@ -1,118 +1,32 @@
 name: release
 
+# Shared release pipeline: Stijnus/dsh-plugin-workflows (README there).
+# - push of a v* tag: validate, build, test, npm publish with provenance,
+#   GitHub Release, market-index update and jsDelivr purge.
+# - workflow_dispatch: dry run. Set sync_index=true to refresh the market
+#   indexes for the already published version without publishing.
+
 on:
   push:
     tags: ["v*"]
-  # Manual dispatch is used to retry the publish jobs for an existing version
-  # without moving the release tag. The GitHub Release job is tag-only.
   workflow_dispatch:
+    inputs:
+      sync_index:
+        description: "Update market indexes for the already published version (no publish)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm build
-      - run: pnpm test
-      - name: Pack tarball
-        run: |
-          pnpm pack --pack-destination .artifacts
-          mkdir -p pack-dist
-          cp .artifacts/dsh-ds-kanban-*.tgz pack-dist/
-      - uses: actions/upload-artifact@v6
-        with:
-          name: pack-tarball
-          path: pack-dist/dsh-ds-kanban-*.tgz
-          if-no-files-found: error
-
-  github-release:
-    needs: checks
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v7
-        with:
-          name: pack-tarball
-          path: .artifacts
-      - name: Create GitHub Release with tarball
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" .artifacts/dsh-ds-kanban-*.tgz \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "dsh-ds-kanban v$TAG" \
-            --notes "See the changelog diff between tags for changes in this release."
-
-  # Publishing is opt-in through NPM_PUBLISH and uses npm trusted publishing:
-  # the repository/workflow pair is registered on npm and the job exchanges the
-  # GitHub OIDC token for a short-lived npm credential with provenance.
-  npm-publish:
-    needs: checks
-    if: ${{ vars.NPM_PUBLISH == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write # OIDC: npm trusted publishing + provenance
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          # No registry-url on purpose: trusted publishing must run without a
-          # NODE_AUTH_TOKEN placeholder in .npmrc.
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Node 22 ships npm 10, which cannot use OIDC trusted publishing.
-      - name: Install npm for trusted publishing
-        run: npm install --global 'npm@^11.5.1'
-      - name: npm supports trusted publishing
-        run: |
-          version="$(npm --version)"
-          echo "npm $version"
-          if ! printf '%s\n%s\n' "11.5.1" "$version" | sort -V -C; then
-            echo "::error::npm >= 11.5.1 is required for trusted publishing"
-            exit 1
-          fi
-      - name: Check for an already published version
-        id: registry
-        run: |
-          name="$(node -p "require('./package.json').name")"
-          version="$(node -p "require('./package.json').version")"
-          if npm view "${name}@${version}" version >/dev/null 2>&1; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "${name}@${version} is already on npm; skipping publish"
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Publish to npm
-        if: steps.registry.outputs.published != 'true'
-        run: npm publish --provenance --access public
-      - name: Verify published version
-        run: |
-          name="$(node -p "require('./package.json').name")"
-          version="$(node -p "require('./package.json').version")"
-          # npm processing is asynchronous: a packed version can take a minute
-          # or two before the read API serves it.
-          for attempt in $(seq 1 36); do
-            published="$(npm view "${name}@${version}" version 2>/dev/null || true)"
-            if [ "$published" = "$version" ]; then
-              echo "Verified ${name}@${version} on npm"
-              exit 0
-            fi
-            echo "Waiting for ${name}@${version} (attempt ${attempt}/36)"
-            sleep 5
-          done
-          echo "::error::${name}@${version} is not on npm after publish"
-          exit 1
+  release:
+    uses: Stijnus/dsh-plugin-workflows/.github/workflows/plugin-release.yml@main
+    with:
+      sync_index: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_index || false }}
+    secrets: inherit

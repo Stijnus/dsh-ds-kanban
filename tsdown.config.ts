@@ -15,7 +15,7 @@ const CLIENT_EXTERNALS = new Set([
 
 const node: UserConfig = {
   name: PACKAGE,
-  entry: ['src/index.ts'],
+  entry: ['src/index.ts', 'src/version-check.ts'],
   outDir: 'lib',
   format: 'esm',
   platform: 'node',

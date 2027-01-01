@@ -2,6 +2,27 @@
 
 All notable changes to this plugin are documented in this file.
 
+## Unreleased
+
+## 0.4.8 — 2027-01-01
+
+### Added
+
+- **My Plugins Settings tab.** Registers `plugins.bundle.config` keyed by
+  `dsh-ds-kanban` and edits the board's browser-local `dsh-kanban:settings`
+  record: sorting, density, timestamps, workspace grouping, filters, visibility
+  toggles, and the context-warning threshold.
+- **Latest release card in the plugin page rail.** Registers
+  `plugins.bundle.settings` and portals a localized version card below the
+  native Current version / Code source / Package name facts. It shows the check
+  status, last checked time, Latest version, a release link when applicable, and
+  **Check again**; the main column carries no duplicate version card.
+- **Owner-only `GET /ds-kanban/version`.** Reads the package name and version
+  from `package.json`, checks the npm `latest` dist-tag with a five-minute
+  cache and `?refresh=1` bypass, passes the peer/connection owner gate, and
+  ships the dependency-free `lib/version-check.js` helper built from
+  `src/version-check.ts`.
+
 ## 0.4.7 — 2027-01-01
 
 ### Fixed

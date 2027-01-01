@@ -16,7 +16,8 @@ DS Kanban turns your DeepSeek Harness sessions into a live operations board. It 
 - Durable goal and subagent visibility without opening transcripts.
 - Create tasks, open sessions, stop a turn, archive, copy task IDs, and export JSON or CSV.
 - Keyboard navigation, focus management, light/dark theme tokens, and English/Chinese UI following the Harness locale.
-- No polling, no telemetry, and no requests outside the local Harness connection; a one-minute repaint keeps relative timestamps honest.
+- A **Settings** tab on My Plugins and a **Latest release** card in the plugin page's version rail with an npm version check.
+- No polling or telemetry. The only outbound request is the Host's cached npm registry lookup for the version card; a one-minute repaint keeps relative timestamps honest.
 
 ## Contents
 
@@ -290,9 +291,17 @@ If the browser blocks storage (for example, a locked-down private window), the b
 
 The Host half attempts to register a versioned `ds-kanban` settings schema when the Host settings provider exposes the alpha atomic `register` surface. DSH 0.2.x replaced that provider with SettingsForms and no longer offers the verb, so registration is best-effort and skipped there. The `0.2.x` client also has no binding for Host settings; hydration is a future capability, not a current source of truth. Stored data is validated as version 1: malformed JSON, an unknown version, an invalid column value, an invalid enum, a wrong type, or an out-of-range threshold is rejected and the defaults are used instead. Rejected data is not rewritten until the next successful write.
 
+### My Plugins page and version check
+
+DS Kanban adds a real **Settings** tab on **My Plugins → DS Kanban** through the `plugins.bundle.config` slot keyed by `dsh-ds-kanban`. It edits the same browser-local `dsh-kanban:settings` record the board's filters and View options use, so a change in either place appears in the other immediately. The tab exposes sorting, density, timestamps, workspace grouping, workspace/status/preset filters, active-only/archived/blank toggles, and the context-warning threshold; the threshold has no board control and is normally set here. The tab reports when the browser is memory-only.
+
+The plugin page's native right-hand version rail only lists versions for bundles installed from the registry; `link:` copies show only Current version, Code source and Package name. DS Kanban supplies a **Latest release** card below those native facts via the `plugins.bundle.settings` list slot and a react-dom portal into `[data-plugin-detail="dsh-ds-kanban"] [data-package-info]`. The card shows the status (Up to date, Update available, Ahead of npm, Not published on npm, Couldn't check for updates, or Couldn't compare versions), the last checked local time, **Latest version** (the native rail above already shows Current version), and a **Check again** button. When a newer release exists it links to the GitHub release and explains that this linked copy is updated from its git checkout. It is updated only in the right rail; the Settings tab and main column carry no duplicate version card.
+
+The card asks the Host's owner-only `GET /ds-kanban/version` route. The Host reads name and version from this package's `package.json`, asks `registry.npmjs.org` and then `registry.npmmirror.com` for the `latest` dist-tag, caches a successful answer for five minutes, and accepts `?refresh=1` for **Check again**; registry failures return a status payload rather than an HTTP error. The route is admitted through the WebServer peer (or `Connection.admit()` on older hosts), requires the owner principal, and rejects non-GET methods with `405`. `lib/version-check.js` is the dependency-free helper, built from `src/version-check.ts`.
+
 ### Settings reference
 
-Most settings are edited directly in the board. Values below are exactly what the stored record accepts.
+Settings are edited in the board or in **My Plugins → DS Kanban → Settings**. Values below are exactly what the stored record accepts.
 
 | Field | Where to change it | Values | Default | Effect |
 | --- | --- | --- | --- | --- |
@@ -307,7 +316,7 @@ Most settings are edited directly in the board. Values below are exactly what th
 | `sort` | View options → Sort | `recent`, `oldest`, `title`, `tokens`, `risk` | `recent` | Card order within each group. |
 | `density` | View options → Density | `compact`, `comfortable` | `comfortable` | Card and column spacing. |
 | `timeMode` | View options → Timestamps | `relative`, `absolute` | `relative` | Last-activity formatting. |
-| `contextWarningPercent` | Stored record only — no board control | Integer `1`–`100` | `80` | Warning tone, context attention, and Needs attention threshold. |
+| `contextWarningPercent` | My Plugins → Settings (no board control) | Integer `1`–`100` | `80` | Warning tone, context attention, and Needs attention threshold. |
 | `version` | Stored record only | `1` | `1` | Settings format version. Unknown versions are rejected. |
 
 The search text and the 10-minute stale threshold are not persisted; the 60-card page size is a layout constant.
@@ -376,7 +385,7 @@ pnpm test
 
 | Command | What it does |
 | --- | --- |
-| `pnpm build` | Runs `tsdown`: emits the Host ESM entrances (`lib/index.js`, `lib/index.d.ts`) and the browser bundle (`lib/client.js` plus source map) wrapped for `window.__ModuleLoader__`. |
+| `pnpm build` | Runs `tsdown`: emits the Host ESM entrances (`lib/index.js`, `lib/index.d.ts`, `lib/version-check.js`, `lib/version-check.d.ts`) and the browser bundle (`lib/client.js` plus source map) wrapped for `window.__ModuleLoader__`. |
 | `pnpm typecheck` | Runs `tsc --noEmit`. |
 | `pnpm test` | Runs the Vitest suite. Node is the default environment; `.client` specs opt into jsdom. |
 | `pnpm exec vitest` | Runs Vitest in watch mode during development. |
@@ -388,12 +397,16 @@ pnpm test
 
 ```text
 src/
-├── index.ts              Host half: registers the versioned settings schema
+├── index.ts              Host half: settings schema + owner-only version route
+├── manifest.ts           Shared package name, repository URL, version endpoint
+├── version-check.ts      Dependency-free npm dist-tag probe and semver compare
 ├── settings.ts           Shared settings types, defaults, decoder
 ├── settings-schema.ts    Host validation schema (Schemastery)
 └── client/
-    ├── index.ts          Client entry: sidebar panel item + main page registration
+    ├── index.ts          Client entry: shell + My Plugins slot registrations
     ├── KanbanBoard.tsx   Board page, cards, columns, filters, New task dialog
+    ├── settings-panel.tsx My Plugins Settings tab over the local settings scope
+    ├── version-info.tsx  Latest release rail card and react-dom portal
     ├── board.ts          Pure projection, filtering, sorting, statistics
     ├── runtime.ts        Per-session lifecycle subscriptions
     ├── completion.ts    Observed turn boundaries for catch-up and durations
@@ -415,18 +428,18 @@ cordis.patch.yml          Bundle patch: inserts the Host plugin row
 ### How it works
 
 - **No second task store.** `board.ts` projects cards from the authoritative Session list, Workspace snapshot, pending-interaction status, per-session runtime faces, and optional projections (goal, model, token usage, context pressure). It never writes those facts.
-- **Three shell contributions.** The client registers a `sidebar.panellist` item (the checklist icon), its matching `sidebar.panellist.trailing` attention count, and a `main` page (the board). The count sits at the end of the expanded row and shows as a dot in the collapsed rail, so it never covers the glyph. The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available.
-- **No routes or polling.** All mutations reuse existing authenticated Harness services: session create/retain/rename/prompt/cancel, `uiWorkspace` navigation, workspace archive, agent-preset selection, and session refresh. The Host adds only a best-effort settings registration.
+- **Three shell contributions and two plugin-page contributions.** The client registers a `sidebar.panellist` item (the checklist icon), its matching `sidebar.panellist.trailing` attention count, and a `main` page (the board). The count sits at the end of the expanded row and shows as a dot in the collapsed rail, so it never covers the glyph. The page renders in the shell's slot site rather than covering the shell, so sidebar and shell navigation remain available. On the plugin page it adds `plugins.bundle.config` (the Settings tab) and `plugins.bundle.settings` (the rail version card).
+- **One owner-only version route, no polling.** All mutations reuse existing authenticated Harness services: session create/retain/rename/prompt/cancel, `uiWorkspace` navigation, workspace archive, agent-preset selection, and session refresh. The Host adds the best-effort settings registration and `GET /ds-kanban/version` for the release card; the card fetches it on mount and on **Check again**, and nothing polls.
 - **Harness 0.2.2 surfaces.** Session selection goes through `uiWorkspace`, a newly created Session is retained while the create flow configures it, agent catalogs come from projection values, queue length comes from pending submissions, and context/step metrics fall back to per-Session projection snapshots. Legacy host generations still use their parent-addressed catalog map and retain/queue fields.
 - **Lifecycle-owned resources.** Session subscriptions, slot registrations, locale dictionaries, and the injected stylesheet are removed when the plugin scope is disposed; component subscriptions release their settings listeners.
 - **Pure, memo-friendly projection.** Runtime callbacks suppress unchanged values, immutable snapshots keep unaffected entries, and unchanged cards retain object identity so memoized cards skip unrelated updates.
-- **Single client artifact.** The browser bundle is CommonJS wrapped for the Harness module loader. Its runtime externals are `react`, `react/jsx-runtime`, and `@deepseek-ai/dsh-client-store`, and a test asserts that set so accidental externals fail CI.
+- **Single client artifact.** The browser bundle is CommonJS wrapped for the Harness module loader. Its runtime externals are `react`, `react/jsx-runtime`, `react-dom` (for the rail portal), and `@deepseek-ai/dsh-client-store`, and a test asserts that set so accidental externals fail CI.
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the ownership and data-flow notes and [`SECURITY.md`](SECURITY.md) for the threat summary.
 
 ### Tests
 
-The suite covers projection and column precedence, filtering and sorting, statistics, settings decoding and schema registration, runtime subscription identity and disposal, task creation, export shape and locale completeness, keyboard and focus behaviour, panel attention counts, agent trees, and supervision states. The browser-bundle test reads `lib/client.js` and rejects removed or unexpected module references.
+The suite covers projection and column precedence, filtering and sorting, statistics, settings decoding and schema registration, runtime subscription identity and disposal, task creation, export shape and locale completeness, keyboard and focus behaviour, panel attention counts, agent trees, supervision states, semver comparison and the cached npm probe, the owner-only version route, the My Plugins Settings tab over the real preferences record, and the rail card's portal, version states and refresh. The browser-bundle test reads `lib/client.js` and rejects removed or unexpected module references.
 
 ### Releases
 
@@ -452,7 +465,7 @@ When adapting to a newer Harness release, update the `@deepseek-ai/dsh-*` develo
 
 ## Security and privacy
 
-The plugin creates no HTTP or WebSocket endpoint, starts no server, runs no shell command supplied by the browser, and emits no telemetry. It reads list summaries and lightweight lifecycle/projection state — including goal objectives and blocker explanations when present — but does not request message content, prompts, transcripts, credentials, attachment bytes, tool-result payloads, or workspace files. Exports use a fixed summary allowlist; goal text is shown locally and excluded from exports. Archive and cancellation require explicit confirmation, and the plugin exposes no delete operation. Lifecycle disposal removes registrations, subscriptions, dictionaries, and the injected stylesheet.
+The plugin creates no WebSocket endpoint, starts no server, runs no shell command supplied by the browser, and emits no telemetry. Its only HTTP endpoint is the owner-authenticated `GET /ds-kanban/version`, which asks the npm registry for a package's `latest` dist-tag and returns the version comparison; it sends no session or profile data. It reads list summaries and lightweight lifecycle/projection state — including goal objectives and blocker explanations when present — but does not request message content, prompts, transcripts, credentials, attachment bytes, tool-result payloads, or workspace files. Exports use a fixed summary allowlist; goal text is shown locally and excluded from exports. Archive and cancellation require explicit confirmation, and the plugin exposes no delete operation. Lifecycle disposal removes registrations, subscriptions, dictionaries, and the injected stylesheet.
 
 See [`SECURITY.md`](SECURITY.md) for the full threat and data summary.
 

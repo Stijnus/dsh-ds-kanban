@@ -1,4 +1,5 @@
 /** Browser half of DS Kanban: shell contributions over existing Client services. */
+import { createElement as h } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { IWorkspaces } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -21,7 +22,10 @@ import { createRuntimeSource } from './runtime.ts'
 import { createCompletionSource } from './completion.ts'
 import { createKanbanViewStore } from './store.ts'
 import { createKanbanSettingsScope } from './local-settings.ts'
+import { KanbanSettingsPanel } from './settings-panel.tsx'
 import { styles } from './styles.ts'
+import { VersionRail } from './version-info.tsx'
+import { PACKAGE_NAME } from '../manifest.ts'
 import { DEFAULT_SETTINGS, type ManualColumn } from '../settings.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -167,4 +171,24 @@ export function apply(ctx: Context): void {
     locale: 'dsKanban',
     inject: () => ({ hooks: { runtime, kanbanSettings: settings } }),
   }, PanelCount))
+
+  // My Plugins -> DS Kanban -> Settings: reuse the browser-local preferences
+  // the board edits instead of keeping a second record.
+  unlisted.inject('plugins.bundle.config', () => unlisted.register({
+    name: 'plugins.bundle.config',
+    key: PACKAGE_NAME,
+  }, (props: { view?: string } | undefined) => props?.view === 'summary'
+    ? h('span', null, t('settingsSummary'))
+    : h(KanbanSettingsPanel, { t, settings, workspaces: workspaces.list })))
+
+  // The plugin page owns the right-hand version rail but declares no slot
+  // inside it; VersionRail appends the release card below the native facts.
+  unlisted.inject('plugins.bundle.settings', () => unlisted.register({
+    name: 'plugins.bundle.settings',
+    id: 'ds-kanban-version',
+    order: 60,
+    label: () => t('versionTitle'),
+  }, (props: { subject?: { pkg?: { name?: string } } } | undefined) => (
+    props?.subject?.pkg?.name === PACKAGE_NAME ? h(VersionRail, { t }) : null
+  )))
 }

@@ -16,7 +16,8 @@ DS Kanban 把 DeepSeek Harness 会话变成一块实时操作看板。它是一�
 - 无需打开对话即可查看持久目标与子 Agent。
 - 新建任务、打开会话、停止当前轮次、归档、复制任务 ID，以及导出 JSON/CSV。
 - 键盘导航、焦点管理、明暗主题 token，以及跟随 Harness 语言的英文/中文界面。
-- 不轮询、不发遥测，也不向本地 Harness 连接之外发起请求；每分钟重绘一次以保持相对时间准确。
+- 我的插件页面提供 **设置** 标签页，插件页版本栏提供带 npm 版本检查的 **最新发布** 卡片。
+- 不轮询、不发遥测。唯一的外部请求是 Host 为版本卡片发起的带缓存 npm registry 查询；每分钟重绘一次以保持相对时间准确。
 
 ## 目录
 
@@ -290,9 +291,17 @@ Harness 未提供时省略可选字段。JSON 为 `{ "version": 1, "exportedAt":
 
 插件的 Host 部分会在 Host 设置 provider 暴露 alpha 的原子 `register` 接口时尝试注册版本化的 `ds-kanban` 设置 schema。DSH 0.2.x 已用 SettingsForms 取代该 provider，不再提供这个接口，因此这里会跳过注册。`0.2.x` Client 同样没有绑定 Host 设置的通道；从 Host 读取偏好属于未来能力，不是当前的数据来源。已存数据按版本 1 校验：格式错误的 JSON、未知版本、非法列值、非法枚举、错误类型或超出范围的阈值都会被拒绝并改用默认值。被拒绝的数据在下一次成功写入前不会被重写。
 
+### 我的插件页面与版本检查
+
+DS Kanban 通过以 `dsh-ds-kanban` 为键的 `plugins.bundle.config` slot，为 **我的插件 → DS 看板** 提供真正的 **设置** 标签页。它编辑看板筛选与视图选项使用的同一份浏览器本地 `dsh-kanban:settings` 记录，因此任一处修改都会立即反映到另一处。该标签页包含排序、密度、时间戳、按工作区分组、工作区/状态/预设筛选、仅活动/已归档/空白任务开关，以及上下文警告阈值；阈值在看板中没有控件，通常在此设置。浏览器只能使用内存时，标签页会说明状态。
+
+插件页面原生的右侧版本栏只列出从 registry 安装的 bundle 版本；`link:` 副本只显示当前版本、代码来源与包名。DS Kanban 通过 `plugins.bundle.settings` 列表 slot 以及挂载到 `[data-plugin-detail="dsh-ds-kanban"] [data-package-info]` 的 react-dom portal，在这些原生信息下方提供 **最新发布** 卡片。卡片显示状态（已是最新版本、有新版本、领先于 npm 版本、尚未发布到 npm、无法检查更新或无法比较版本）、上次检查的本地时间、**最新版本**（上方原生栏已显示当前版本）以及 **重新检查** 按钮。存在新版本时会链接到 GitHub release，并说明此链接副本应从 git 检出更新。版本卡片只出现在右侧栏中，设置标签页与主栏不会重复显示它。
+
+卡片请求 Host 仅限 owner 的 `GET /ds-kanban/version` 路由。Host 从本包的 `package.json` 读取名称和版本，依次向 `registry.npmjs.org` 与 `registry.npmmirror.com` 查询 `latest` dist-tag，成功结果缓存五分钟，并接受 `?refresh=1` 以支持 **重新检查**；registry 失败会返回状态载荷而不是 HTTP 错误。路由通过 WebServer 的 peer（旧 Host 则通过 `Connection.admit()`）认证，要求 owner 身份，并对非 GET 方法返回 `405`。`lib/version-check.js` 是与其等价的零依赖辅助模块，由 `src/version-check.ts` 构建生成。
+
 ### 设置参考
 
-大多数设置可直接在看板中修改。下表中的值就是已存记录接受的值。
+设置可在看板中或 **我的插件 → DS 看板 → 设置** 中修改。下表中的值就是已存记录接受的值。
 
 | 字段 | 修改位置 | 取值 | 默认值 | 作用 |
 | --- | --- | --- | --- | --- |
@@ -307,7 +316,7 @@ Harness 未提供时省略可选字段。JSON 为 `{ "version": 1, "exportedAt":
 | `sort` | 视图选项 → 排序 | `recent`、`oldest`、`title`、`tokens`、`risk` | `recent` | 每组内的卡片顺序。 |
 | `density` | 视图选项 → 密度 | `compact`、`comfortable` | `comfortable` | 卡片与列间距。 |
 | `timeMode` | 视图选项 → 时间戳 | `relative`、`absolute` | `relative` | 最近活动的显示格式。 |
-| `contextWarningPercent` | 仅修改存储记录，看板无控件 | 整数 `1`–`100` | `80` | 警告色调、上下文待处理以及需要处理筛选的阈值。 |
+| `contextWarningPercent` | 我的插件 → 设置（看板无控件） | 整数 `1`–`100` | `80` | 警告色调、上下文待处理以及需要处理筛选的阈值。 |
 | `version` | 仅修改存储记录 | `1` | `1` | 设置格式版本。未知版本会被拒绝。 |
 
 搜索文本和 10 分钟停滞阈值不会持久化；每列 60 张的页大小是布局常量。
@@ -376,7 +385,7 @@ pnpm test
 
 | 命令 | 作用 |
 | --- | --- |
-| `pnpm build` | 运行 `tsdown`：输出 Host ESM 入口（`lib/index.js`、`lib/index.d.ts`）和浏览器 bundle（`lib/client.js` 及 source map），后者包装为 `window.__ModuleLoader__` 格式。 |
+| `pnpm build` | 运行 `tsdown`：输出 Host ESM 入口（`lib/index.js`、`lib/index.d.ts`、`lib/version-check.js`、`lib/version-check.d.ts`）和浏览器 bundle（`lib/client.js` 及 source map），后者包装为 `window.__ModuleLoader__` 格式。 |
 | `pnpm typecheck` | 运行 `tsc --noEmit`。 |
 | `pnpm test` | 运行 Vitest 套件。默认环境为 Node；`.client` 规格按文件启用 jsdom。 |
 | `pnpm exec vitest` | 开发时以 watch 模式运行 Vitest。 |
@@ -388,12 +397,16 @@ pnpm test
 
 ```text
 src/
-├── index.ts              Host 半：注册版本化设置 schema
+├── index.ts              Host 半：设置 schema + 仅限 owner 的版本路由
+├── manifest.ts           共享包名、仓库 URL 与版本端点
+├── version-check.ts      零依赖的 npm dist-tag 查询与 semver 比较
 ├── settings.ts           共享设置类型、默认值与解码器
 ├── settings-schema.ts    Host 校验 schema（Schemastery）
 └── client/
-    ├── index.ts          Client 入口：侧边栏面板项 + 主页页面注册
+    ├── index.ts          Client 入口：外壳与我的插件 slot 注册
     ├── KanbanBoard.tsx   看板页、卡片、列、筛选、新建任务对话框
+    ├── settings-panel.tsx 基于本地设置作用域的我的插件设置标签页
+    ├── version-info.tsx  最新发布右侧栏卡片与 react-dom portal
     ├── board.ts          纯投影、筛选、排序、统计
     ├── runtime.ts        每会话生命周期订阅
     ├── completion.ts     观测到的轮次边界（用于跟进与时长）
@@ -415,18 +428,18 @@ cordis.patch.yml          Bundle patch：插入 Host 插件行
 ### 实现方式
 
 - **没有第二份任务存储。** `board.ts` 从权威 Session 列表、Workspace 快照、待处理交互状态、每会话运行状态 face，以及可选投影（目标、模型、Token 用量、上下文压力）生成卡片；它从不写入这些事实。
-- **三个外壳贡献项。** Client 注册一个 `sidebar.panellist` 项（清单图标）、与之匹配的 `sidebar.panellist.trailing` 待处理数量，以及一个 `main` 页面（看板）。展开时数量位于行末尾，折叠为图标栏时显示为小圆点，因此不会遮住图标。页面渲染在外壳的 slot 位置而不是覆盖外壳，因此侧边栏和外壳导航仍然可用。
-- **没有路由或轮询。** 所有变更复用现有已认证 Harness 服务：会话 create/retain/rename/prompt/cancel、`uiWorkspace` 导航、工作区归档、Agent 预设选择和会话刷新。Host 只增加尽力而为的设置注册。
+- **三个外壳贡献项与两个插件页贡献项。** Client 注册一个 `sidebar.panellist` 项（清单图标）、与之匹配的 `sidebar.panellist.trailing` 待处理数量，以及一个 `main` 页面（看板）。展开时数量位于行末尾，折叠为图标栏时显示为小圆点，因此不会遮住图标。页面渲染在外壳的 slot 位置而不是覆盖外壳，因此侧边栏和外壳导航仍然可用。在插件页上还注册 `plugins.bundle.config`（设置标签页）和 `plugins.bundle.settings`（右侧栏版本卡片）。
+- **仅一条 owner 版本路由，无轮询。** 所有变更复用现有已认证 Harness 服务：会话 create/retain/rename/prompt/cancel、`uiWorkspace` 导航、工作区归档、Agent 预设选择和会话刷新。Host 只增加尽力而为的设置注册和供版本卡片使用的 `GET /ds-kanban/version`；卡片仅在挂载与点击 **重新检查** 时请求，不做轮询。
 - **Harness 0.2.2 接口。** 会话选择通过 `uiWorkspace`；新建会话在创建流程配置期间被 retain；Agent catalog 来自投影值；队列长度来自待处理提交；上下文与步骤指标回退到每会话投影快照。旧版 Host 仍使用其父级寻址 catalog 映射以及 retain/队列字段。
 - **生命周期拥有的资源。** 插件作用域销毁时，会移除会话订阅、slot 注册、语言词典和注入的样式表；组件订阅会释放其设置监听器。
 - **纯投影、便于 memo。** 运行状态回调抑制未变化的值，不可变快照保留未受影响的条目，未变化卡片保留对象身份，使 memo 卡片跳过无关更新。
-- **单一 Client 产物。** 浏览器 bundle 是供 Harness module loader 使用的 CommonJS 包装。运行时外部依赖为 `react`、`react/jsx-runtime` 和 `@deepseek-ai/dsh-client-store`，并有测试断言该集合，使意外外部依赖在 CI 中失败。
+- **单一 Client 产物。** 浏览器 bundle 是供 Harness module loader 使用的 CommonJS 包装。运行时外部依赖为 `react`、`react/jsx-runtime`、`react-dom`（用于右侧栏 portal）和 `@deepseek-ai/dsh-client-store`，并有测试断言该集合，使意外外部依赖在 CI 中失败。
 
 关于所有权和数据流，参见 [`ARCHITECTURE.md`](ARCHITECTURE.md)；威胁摘要参见 [`SECURITY.md`](SECURITY.md)。
 
 ### 测试
 
-测试套件覆盖投影与列优先级、筛选与排序、统计、设置解码与 schema 注册、运行状态订阅身份与销毁、任务创建、导出结构与词典完整性、键盘与焦点行为、面板待处理计数、Agent 树以及监督状态。浏览器 bundle 测试会读取 `lib/client.js`，拒绝已删除或意外的模块引用。
+测试套件覆盖投影与列优先级、筛选与排序、统计、设置解码与 schema 注册、运行状态订阅身份与销毁、任务创建、导出结构与词典完整性、键盘与焦点行为、面板待处理计数、Agent 树、监督状态、semver 比较与带缓存的 npm 查询、仅限 owner 的版本路由、基于真实偏好记录的我的插件设置标签页，以及右侧栏卡片的 portal、各版本状态与刷新。浏览器 bundle 测试会读取 `lib/client.js`，拒绝已删除或意外的模块引用。
 
 ### 发布
 
@@ -452,7 +465,7 @@ cordis.patch.yml          Bundle patch：插入 Host 插件行
 
 ## 安全与隐私
 
-插件不创建 HTTP 或 WebSocket 端点，不启动服务器，不执行浏览器提供的 shell 命令，也不发送遥测。它读取列表摘要和轻量生命周期/投影状态——包括可用时的目标内容与阻塞说明——但不会请求消息内容、提示词、完整对话、凭据、附件字节、工具结果负载或工作区文件。导出使用固定的摘要允许列表；目标文本只在本地显示，不进入导出。归档和取消需要显式确认，插件不提供删除操作。生命周期销毁会移除注册、订阅、词典和注入的样式表。
+插件不创建 WebSocket 端点，不启动服务器，不执行浏览器提供的 shell 命令，也不发送遥测。它唯一的 HTTP 端点是需要 owner 认证的 `GET /ds-kanban/version`，用于向 npm registry 查询包的 `latest` dist-tag 并返回版本比较结果，不会发送会话或 profile 数据。它读取列表摘要和轻量生命周期/投影状态——包括可用时的目标内容与阻塞说明——但不会请求消息内容、提示词、完整对话、凭据、附件字节、工具结果负载或工作区文件。导出使用固定的摘要允许列表；目标文本只在本地显示，不进入导出。归档和取消需要显式确认，插件不提供删除操作。生命周期销毁会移除注册、订阅、词典和注入的样式表。
 
 完整威胁与数据摘要见 [`SECURITY.md`](SECURITY.md)。
 
